@@ -142,7 +142,7 @@ PowerShell gotcha & Troubleshooting
 
   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
-  Then run: `./start_all.ps1`
+  Then run: `./start_all.ps1`   #chechsome
 
 - If you still can't run the PowerShell script, use `start_all.bat` (double-click) or start the backend and frontend manually (see Manual start above).
 
