@@ -5,7 +5,7 @@ Explore the Milky Way with real, live data from ESA Gaia DR3. This repo contains
 - Backend: FastAPI service that queries Gaia DR3 (TAP+) and returns stars for a sky region
 - Frontend: Three.js viewer with planetarium mode, constellation overlays, and live star streaming
 
-## Features
+## Features(1211)
 
 - **Live Gaia DR3 Data**: Real star positions, magnitudes, and colors from ESA's Gaia mission (~20,000 bright stars)
 - **Full-Sky 3D**: Explore the entire celestial sphere with true 3D distances from Earth (0.1 to 100,000+ parsecs)
