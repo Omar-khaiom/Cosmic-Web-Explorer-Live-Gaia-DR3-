@@ -5,8 +5,9 @@ const API_BASE = (() => {
   if (qp) return qp.replace(/\/$/, '');
   const ls = localStorage.getItem('apiBase');
   if (ls) return ls.replace(/\/$/, '');
-  // Use same origin (backend serves both API and viewer)
-  return window.location.origin;
+  const apiUrl = new URL(window.location.origin);
+  if (apiUrl.port === '3000') apiUrl.port = '5000';
+  return apiUrl.origin;
 })();
 
 const StatusUI = (() => {
@@ -190,7 +191,7 @@ class CosmicWebViewer {
     this.solarSystemPoints = null;
 
     // Live API integration
-    this.apiUrl = "http://localhost:5000";
+    this.apiUrl = API_BASE;
     this.isLoadingData = false;
     this.lastLoadPosition = new THREE.Vector3();
     this.loadRadius = 1000; // Load new data when camera moves this far
