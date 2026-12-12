@@ -2937,44 +2937,44 @@ window.addEventListener("DOMContentLoaded", () => {
     selectedStar = { star, name };
     
     console.log(`📋 Opening info panel for: ${name}`, star);
+
+    const distPc = star.parallax_mas > 0 ? (1000 / star.parallax_mas) : (star.distance || 0);
+    const distLy = distPc * 3.26156;
+    const distStr = distLy < 100 ? `${distLy.toFixed(2)} ly (${distPc.toFixed(2)} pc)` :
+      `${distLy.toFixed(0)} ly (${distPc.toFixed(0)} pc)`;
+
+    const appMag = star.phot_g_mean_mag?.toFixed(2) || star.magnitude?.toFixed(2) || "—";
+    const absMag = (star.phot_g_mean_mag || star.magnitude) ?
+      ((star.phot_g_mean_mag || star.magnitude) - 5 * Math.log10(distPc / 10)).toFixed(2) : "—";
+
+    const colorIndex = star.bp_rp?.toFixed(2) || "—";
+    let spectralClass = "Unknown";
+    let spectralColor = "#999";
+    if (star.bp_rp !== undefined) {
+      if (star.bp_rp < 0.0) {
+        spectralClass = "O-B (Blue)";
+        spectralColor = "#88bbff";
+      } else if (star.bp_rp < 0.5) {
+        spectralClass = "A-F (White)";
+        spectralColor = "#cce5ff";
+      } else if (star.bp_rp < 1.0) {
+        spectralClass = "F-G (Yellow-White)";
+        spectralColor = "#fff3b0";
+      } else if (star.bp_rp < 1.5) {
+        spectralClass = "G-K (Yellow-Orange)";
+        spectralColor = "#ffd494";
+      } else {
+        spectralClass = "K-M (Orange-Red)";
+        spectralColor = "#ffaa66";
+      }
+    }
+
+    const pmra = star.pmra_mas_yr?.toFixed(2) || "—";
+    const pmdec = star.pmdec_mas_yr?.toFixed(2) || "—";
     
     // Show info panel
     if (infoPanel && infoStarName && infoContent) {
       infoStarName.textContent = name;
-      
-      const distPc = star.parallax_mas > 0 ? (1000 / star.parallax_mas) : (star.distance || 0);
-      const distLy = distPc * 3.26156;
-      const distStr = distLy < 100 ? `${distLy.toFixed(2)} ly (${distPc.toFixed(2)} pc)` : 
-                                     `${distLy.toFixed(0)} ly (${distPc.toFixed(0)} pc)`;
-      
-      const appMag = star.phot_g_mean_mag?.toFixed(2) || star.magnitude?.toFixed(2) || "—";
-      const absMag = (star.phot_g_mean_mag || star.magnitude) ? 
-        ((star.phot_g_mean_mag || star.magnitude) - 5 * Math.log10(distPc / 10)).toFixed(2) : "—";
-      
-      const colorIndex = star.bp_rp?.toFixed(2) || "—";
-      let spectralClass = "Unknown";
-      let spectralColor = "#999";
-      if (star.bp_rp !== undefined) {
-        if (star.bp_rp < 0.0) { 
-          spectralClass = "O-B (Blue)"; 
-          spectralColor = "#88bbff";
-        } else if (star.bp_rp < 0.5) { 
-          spectralClass = "A-F (White)"; 
-          spectralColor = "#cce5ff";
-        } else if (star.bp_rp < 1.0) { 
-          spectralClass = "F-G (Yellow-White)"; 
-          spectralColor = "#fff3b0";
-        } else if (star.bp_rp < 1.5) { 
-          spectralClass = "G-K (Yellow-Orange)"; 
-          spectralColor = "#ffd494";
-        } else { 
-          spectralClass = "K-M (Orange-Red)"; 
-          spectralColor = "#ffaa66";
-        }
-      }
-      
-      const pmra = star.pmra_mas_yr?.toFixed(2) || "—";
-      const pmdec = star.pmdec_mas_yr?.toFixed(2) || "—";
       
       infoContent.innerHTML = `
         <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:13px;">
