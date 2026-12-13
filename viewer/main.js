@@ -76,6 +76,21 @@ const LoadingUI = (() => {
   return { setProgress, setText, hide };
 })();
 
+function normalizeCatalogStar(star) {
+  return {
+    ...star,
+    source_id: String(star.source_id),
+    parallax: star.parallax ?? star.parallax_mas ?? null,
+    distance_pc: star.distance_pc ?? (
+      Number.isFinite(star.distance_ly) ? star.distance_ly / 3.26156 : null
+    ),
+    magnitude: star.magnitude ?? star.phot_g_mean_mag,
+    color_bp_rp: star.color_bp_rp ?? star.bp_rp ?? null,
+    pm_ra: star.pm_ra ?? star.pmra_mas_yr ?? star.pmra ?? 0,
+    pm_dec: star.pm_dec ?? star.pmdec_mas_yr ?? star.pmdec ?? 0,
+  };
+}
+
 async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
   try {
     StatusUI.show(`🌟 Fetching bright catalog (mag < ${magLimit})…`);
@@ -84,11 +99,31 @@ async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
       `${API_BASE}/api/stars/bright-catalog?mag_limit=${magLimit}`,
       { timeoutMs: 8000, retry: 1 }
     );
-    console.log(`✅ Loaded ${data.count || data.length} stars from backend`);
-    StatusUI.show(`✅ Loaded ${(data.count || data.length).toLocaleString()} bright stars from server`);
-    LoadingUI.setProgress(`${(data.count || data.length).toLocaleString()} stars loaded`);
+
+    const stars = (data.stars || []).map(normalizeCatalogStar);
+    const sourceIds = new Set(stars.map((star) => star.source_id));
+    let curatedCount = 0;
+    try {
+      const response = await fetch('../data/bright_catalog.json');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const curatedStars = await response.json();
+      for (const star of curatedStars) {
+        const normalized = normalizeCatalogStar(star);
+        if (sourceIds.has(normalized.source_id)) continue;
+        sourceIds.add(normalized.source_id);
+        stars.push(normalized);
+        curatedCount++;
+      }
+    } catch (error) {
+      console.warn('⚠️ Curated bright-star catalog unavailable:', error.message);
+    }
+
+    const catalog = { ...data, stars, count: stars.length };
+    console.log(`✅ Loaded ${catalog.count} stars (${curatedCount} curated additions)`);
+    StatusUI.show(`✅ Loaded ${catalog.count.toLocaleString()} bright stars`);
+    LoadingUI.setProgress(`${catalog.count.toLocaleString()} stars loaded`);
     setTimeout(() => StatusUI.hide(), 2000);
-    return data;
+    return catalog;
   } catch (e) {
     console.warn('⚠️ Backend unavailable, loading offline catalog:', e.message);
     StatusUI.show('⚠️ Backend unavailable. Loading offline catalog…', 'warn');
@@ -98,11 +133,12 @@ async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
       const res = await fetch('../data/bright_catalog.json');
       if (!res.ok) throw new Error('Offline catalog not found');
       const data = await res.json();
-      console.log(`📦 Loaded ${data.length} stars from offline catalog`);
-      StatusUI.show(`📦 Offline mode: ${data.length.toLocaleString()} stars loaded`, 'warn');
-      LoadingUI.setProgress(`${data.length.toLocaleString()} stars (offline)`);
+      const stars = data.map(normalizeCatalogStar);
+      console.log(`📦 Loaded ${stars.length} stars from offline catalog`);
+      StatusUI.show(`📦 Offline mode: ${stars.length.toLocaleString()} stars loaded`, 'warn');
+      LoadingUI.setProgress(`${stars.length.toLocaleString()} stars (offline)`);
       setTimeout(() => StatusUI.hide(), 2500);
-      return { stars: data, count: data.length, cached: false, offline: true };
+      return { stars, count: stars.length, cached: false, offline: true };
     } catch (fallbackErr) {
       console.error('❌ Failed to load offline catalog:', fallbackErr);
       StatusUI.show('❌ Failed to load star catalog. Check backend or offline data.', 'error');
@@ -286,12 +322,11 @@ class CosmicWebViewer {
     // Load 20K star catalog with real 3D positions
     await this.loadBrightCatalog();
 
-    this.updateStatus(
-      "Ready! Exploring 20K stars in TRUE 3D. WASD to move, drag to look. Press ? for help."
-    );
     this.animate();
 
-    console.log("✅ 3D Space Explorer ready with 20K Gaia stars!");
+    console.log(
+      `✅ 3D Space Explorer initialized (${this.loadedStarCount.toLocaleString()} stars loaded).`
+    );
   }
 
   // Setup keyboard shortcuts listener
@@ -1352,10 +1387,12 @@ class CosmicWebViewer {
         distance = 1000.0 / star.parallax; // Convert parallax to parsecs
         // Cap extreme distances for rendering
         distance = Math.min(distance, 10000); // Max 10,000 parsecs
+      } else if (star.distance_pc > 0) {
+        distance = star.distance_pc;
       } else {
         // No parallax data - use magnitude-based estimate
         // Rough estimate: distance increases exponentially with magnitude
-        const mag = star.magnitude || 10.0;
+        const mag = Number.isFinite(star.magnitude) ? star.magnitude : 10.0;
         distance = Math.pow(10, (mag - 5) / 5 + 1); // Distance modulus approximation
         distance = Math.min(distance, 10000);
       }
@@ -1389,7 +1426,7 @@ class CosmicWebViewer {
         r: color[0],
         g: color[1],
         b: color[2],
-        magnitude: star.magnitude || 10.0,
+        magnitude: Number.isFinite(star.magnitude) ? star.magnitude : 10.0,
         distance: distance,
         distance_ly: distance * 3.26156,
         // Store ALL original data for search/info panel

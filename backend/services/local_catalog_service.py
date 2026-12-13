@@ -4,6 +4,7 @@ Queries local SQLite database instead of remote TAP API
 """
 import sqlite3
 import json
+from contextlib import closing
 from math import radians, cos, sin
 from typing import List, Dict, Optional
 from pathlib import Path
@@ -63,6 +64,89 @@ class LocalCatalogService:
             self._query_nearby_stars_sync,
             camera_x, camera_y, camera_z, max_distance, max_stars, mag_limit
         )
+
+    async def query_region_async(
+        self,
+        ra: float,
+        dec: float,
+        radius_deg: float,
+        limit: int,
+        mag_limit: float = 12.0
+    ) -> List[Dict]:
+        """Get catalog stars within a cone around an equatorial coordinate."""
+        loop = asyncio.get_event_loop()
+        return await loop.run_in_executor(
+            None,
+            self._query_region_sync,
+            ra, dec, radius_deg, limit, mag_limit
+        )
+
+    def _query_region_sync(
+        self,
+        ra: float,
+        dec: float,
+        radius_deg: float,
+        limit: int,
+        mag_limit: float
+    ) -> List[Dict]:
+        """Query a sky cone from the local catalog."""
+        if not self.db_path.exists():
+            raise FileNotFoundError(f"Catalog database not found: {self.db_path}")
+
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """
+                SELECT source_id, ra, dec, x, y, z, parallax, distance_pc,
+                       magnitude, bp_rp, pmra, pmdec, radial_velocity, temperature
+                FROM stars
+                WHERE magnitude < ?
+                """,
+                (mag_limit,)
+            ).fetchall()
+
+        center_ra = radians(ra)
+        center_dec = radians(dec)
+        half_radius = radians(radius_deg) / 2
+        radius_limit = sin(half_radius) ** 2
+        stars = []
+
+        for row in rows:
+            star_ra = radians(row['ra'])
+            star_dec = radians(row['dec'])
+            delta_ra = star_ra - center_ra
+            delta_dec = star_dec - center_dec
+            haversine = (
+                sin(delta_dec / 2) ** 2
+                + cos(center_dec) * cos(star_dec) * sin(delta_ra / 2) ** 2
+            )
+            if haversine > radius_limit:
+                continue
+
+            bp_rp = row['bp_rp'] if row['bp_rp'] is not None else 0.0
+            rgb = self._bp_rp_to_rgb(bp_rp)
+            stars.append({
+                'source_id': str(row['source_id']),
+                'ra': float(row['ra']),
+                'dec': float(row['dec']),
+                'x': float(row['x']),
+                'y': float(row['y']),
+                'z': float(row['z']),
+                'parallax': float(row['parallax']) if row['parallax'] else None,
+                'distance_pc': float(row['distance_pc']),
+                'magnitude': float(row['magnitude']),
+                'color_bp_rp': bp_rp,
+                'r': rgb[0],
+                'g': rgb[1],
+                'b': rgb[2],
+                'pm_ra': float(row['pmra']) if row['pmra'] else 0.0,
+                'pm_dec': float(row['pmdec']) if row['pmdec'] else 0.0,
+                'radial_velocity': float(row['radial_velocity']) if row['radial_velocity'] else None,
+                'temperature': float(row['temperature']) if row['temperature'] else None,
+            })
+
+        stars.sort(key=lambda star: star['magnitude'])
+        return stars[:limit]
     
     def _query_nearby_stars_sync(
         self,
