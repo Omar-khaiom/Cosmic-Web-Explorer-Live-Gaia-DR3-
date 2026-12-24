@@ -3447,7 +3447,7 @@ window.addEventListener("DOMContentLoaded", () => {
       let nearestDistance = Infinity;
       for (const object of skyObjects) {
         const distance = Math.hypot(object.x - x, object.y - y);
-        if (distance < Math.max(18, object.size + 5) && distance < nearestDistance) {
+        if (distance < Math.max(7, object.size + 3) && distance < nearestDistance) {
           nearest = object;
           nearestDistance = distance;
         }

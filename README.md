@@ -1,13 +1,14 @@
-# Cosmic-Web Explorer (Live Gaia DR3)
+# Cosmic-Web Explorer (Gaia DR3)
 
-Explore the Milky Way with real, live data from ESA Gaia DR3. This repo contains:
+Explore Gaia DR3 stars in an interactive 3D viewer and a location-based sky chart. Gaia DR3 is a fixed data release; the project uses a local catalog snapshot for the main viewer and also provides archive-query endpoints.
 
-- Backend: FastAPI service that queries Gaia DR3 (TAP+) and returns stars for a sky region
-- Frontend: Three.js viewer with planetarium mode, constellation overlays, and live star streaming
+- Backend: FastAPI service for local catalog access and Gaia Archive TAP+ queries
+- Frontend: Three.js viewer with star search, sky-region views, and constellation overlays
 
 ## Features
 
-- **Live Gaia DR3 Data**: Real star positions, magnitudes, and colors from ESA's Gaia mission (~20,000 bright stars)
+- **Gaia DR3 Data**: Real star positions, magnitudes, and colors from ESA's fixed DR3 release (~20,000 bright stars in the default local sample)
+- **Sky Tonight**: Plot catalog stars above a selected observer's horizon, scrub time, view approximate Sun and planet positions, and select stars to fly to them in 3D
 - **Full-Sky 3D**: Explore the entire celestial sphere with true 3D distances from Earth (0.1 to 100,000+ parsecs)
 - **Constellation Overlays**: Toggle 10 major constellations with overlay patterns (Orion, Ursa Major, Cassiopeia, etc.)
 - **Bright Star Labels**: Named stars visible on approach (Sirius, Betelgeuse, Vega, Polaris, Rigel, Arcturus, etc.)
@@ -84,6 +85,9 @@ From the default RA=0°/Dec=0° starting point, nearby celestial regions include
 - **EQ/EP/GAL buttons** — Switch coordinate frames
 - **Search box** — Find stars by name
 - **Click a star** — Show details and navigate to it
+- **Sky Tonight** — Open the horizon chart, enter coordinates or grant optional location access, set the location's UTC offset, and scrub the local time
+
+The Sky Tonight chart uses the loaded Gaia bright-star catalog and a low-precision solar-system orbital model. It is an interactive sky chart, not a live telescope feed or a complete naked-eye sky simulation.
 
 ### Famous Stars Tour (Start with any constellation)
 
