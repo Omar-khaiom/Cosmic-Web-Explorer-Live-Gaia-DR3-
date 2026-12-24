@@ -198,6 +198,9 @@ class CosmicWebViewer {
     this.frameCount = 0;
     this.fps = 0;
     this.lastFpsTime = performance.now();
+    this.nearestStar = null;
+    this.nearestStarDistance = Infinity;
+    this.lastNearestStarUpdate = 0;
 
     // Time / motion controls
     this.timeWarpEnabled = false;
@@ -1526,6 +1529,9 @@ class CosmicWebViewer {
       if (this.points.geometry) this.points.geometry.dispose();
       this.points = null;
     }
+    this.nearestStar = null;
+    this.nearestStarDistance = Infinity;
+    this.lastNearestStarUpdate = 0;
 
     const count = this.galaxyData.length;
     const positions = new Float32Array(count * 3);
@@ -1593,13 +1599,13 @@ class CosmicWebViewer {
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
 
-    // Draw glow-like circular gradient with softer falloff
+    // Keep a bright core while limiting the halo that builds up in dense fields.
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gradient.addColorStop(0, "rgba(255,255,255,1.0)");
-    gradient.addColorStop(0.1, "rgba(255,255,255,0.9)");
-    gradient.addColorStop(0.25, "rgba(255,255,255,0.6)");
-    gradient.addColorStop(0.5, "rgba(255,255,255,0.3)");
-    gradient.addColorStop(0.75, "rgba(255,255,255,0.1)");
+    gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+    gradient.addColorStop(0.05, "rgba(255,255,255,0.72)");
+    gradient.addColorStop(0.12, "rgba(255,255,255,0.32)");
+    gradient.addColorStop(0.25, "rgba(255,255,255,0.08)");
+    gradient.addColorStop(0.5, "rgba(255,255,255,0.015)");
     gradient.addColorStop(1, "rgba(255,255,255,0)");
 
     ctx.fillStyle = gradient;
@@ -1631,12 +1637,11 @@ class CosmicWebViewer {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           vDistance = length(position); // Distance from camera for fog
           
-          // INCREASED twinkling (30% size variation - much more visible!)
-          float twinkleAmount = 0.30;
+          float twinkleAmount = 0.08;
           float pulse = sin(time * 1.5 + twinkle * 6.28) * 0.5 + 0.5;
           float sizeMultiplier = 1.0 + (pulse * twinkleAmount);
-          
-          gl_PointSize = size * sizeMultiplier * starSizeScale * (300.0 / -mvPosition.z);
+
+          gl_PointSize = clamp(size * sizeMultiplier * starSizeScale * (300.0 / -mvPosition.z), 1.0, 32.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
@@ -1660,19 +1665,13 @@ class CosmicWebViewer {
           float lum = dot(vColor, luminance);
           vec3 saturatedColor = mix(vec3(lum), vColor, 1.5);
           
-          // Gentler brightness boost
-          vec3 boostedColor = saturatedColor * (1.3 + vBrightness * 0.4) * intensity;
+          vec3 boostedColor = saturatedColor * (0.9 + vBrightness * 0.25) * intensity;
           
           // Apply distance fog with dark blue tint
           vec3 fogColor = vec3(0.0, 0.0, 0.02);
           vec3 finalColor = mix(fogColor, boostedColor, fogFactor);
           
-          gl_FragColor = vec4(finalColor, fogFactor) * tex;
-          
-          // Extra brightness for very bright stars
-          if (vBrightness > 0.8) {
-            gl_FragColor.rgb *= 1.3 * intensity;
-          }
+          gl_FragColor = vec4(finalColor, fogFactor * 0.65) * tex;
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -1806,18 +1805,25 @@ class CosmicWebViewer {
     this.velocity = distance / delta;
     this.lastCameraPosition.copy(currentPos);
 
-    // Find nearest star
-    let nearestStar = null;
-    let nearestDistance = Infinity;
+    // Refresh the nearest-star readout less often than the render loop.
+    if (now - this.lastNearestStarUpdate >= 500) {
+      let nearestDistanceSquared = Infinity;
+      this.nearestStar = null;
 
-    for (const star of this.galaxyData) {
-      if (star.pos) {
-        const dist = currentPos.distanceTo(star.pos);
-        if (dist < nearestDistance) {
-          nearestDistance = dist;
-          nearestStar = star;
+      for (const star of this.galaxyData) {
+        if (star.pos) {
+          const dx = currentPos.x - star.pos.x;
+          const dy = currentPos.y - star.pos.y;
+          const dz = currentPos.z - star.pos.z;
+          const distanceSquared = dx * dx + dy * dy + dz * dz;
+          if (distanceSquared < nearestDistanceSquared) {
+            nearestDistanceSquared = distanceSquared;
+            this.nearestStar = star;
+          }
         }
       }
+      this.nearestStarDistance = Math.sqrt(nearestDistanceSquared);
+      this.lastNearestStarUpdate = now;
     }
 
     // Update HUD elements
@@ -1835,27 +1841,29 @@ class CosmicWebViewer {
 
     const countEl = document.getElementById("galaxyCount");
     if (countEl) {
-      if (nearestStar && nearestDistance < 1000) {
+      if (this.nearestStar && this.nearestStarDistance < 1000) {
         // Check if it's a famous star
         let starName;
         const starInfo = this.famousStars
-          ? this.famousStars[nearestStar.source_id]
+          ? this.famousStars[this.nearestStar.source_id]
           : null;
         if (starInfo) {
           starName = `✨ ${starInfo.name}`;
         } else {
-          starName = nearestStar.source_id
-            ? `Gaia ${nearestStar.source_id.toString().slice(-6)}`
+          starName = this.nearestStar.source_id
+            ? `Gaia ${this.nearestStar.source_id.toString().slice(-6)}`
             : "Unknown";
         }
-        const mag = nearestStar.magnitude
-          ? nearestStar.magnitude.toFixed(1)
+        const mag = this.nearestStar.magnitude
+          ? this.nearestStar.magnitude.toFixed(1)
           : "?";
-        countEl.textContent = `${
+        const text = `${
           this.loadedStarCount
-        } • Nearest: ${starName} (${nearestDistance.toFixed(1)}pc, mag ${mag})`;
+        } • Nearest: ${starName} (${this.nearestStarDistance.toFixed(1)}pc, mag ${mag})`;
+        if (countEl.textContent !== text) countEl.textContent = text;
       } else {
-        countEl.textContent = this.loadedStarCount.toString();
+        const text = this.loadedStarCount.toString();
+        if (countEl.textContent !== text) countEl.textContent = text;
       }
     }
   }
