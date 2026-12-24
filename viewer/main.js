@@ -91,6 +91,88 @@ function normalizeCatalogStar(star) {
   };
 }
 
+function skyJulianDay(date) {
+  return date.getTime() / 86400000 + 2440587.5;
+}
+
+function orbitalPosition(elements, daysSinceJ2000) {
+  const radians = Math.PI / 180;
+  const node = (elements.node + elements.nodeRate * daysSinceJ2000) * radians;
+  const inclination = (elements.inclination + elements.inclinationRate * daysSinceJ2000) * radians;
+  const perihelion = (elements.perihelion + elements.perihelionRate * daysSinceJ2000) * radians;
+  const eccentricity = elements.eccentricity + elements.eccentricityRate * daysSinceJ2000;
+  const meanAnomaly = ((elements.meanAnomaly + elements.meanAnomalyRate * daysSinceJ2000) % 360) * radians;
+  let eccentricAnomaly = meanAnomaly + eccentricity * Math.sin(meanAnomaly) *
+    (1 + eccentricity * Math.cos(meanAnomaly));
+
+  for (let i = 0; i < 6; i++) {
+    eccentricAnomaly -= (eccentricAnomaly - eccentricity * Math.sin(eccentricAnomaly) - meanAnomaly) /
+      (1 - eccentricity * Math.cos(eccentricAnomaly));
+  }
+
+  const orbitalX = elements.semiMajorAxis * (Math.cos(eccentricAnomaly) - eccentricity);
+  const orbitalY = elements.semiMajorAxis * Math.sqrt(1 - eccentricity * eccentricity) *
+    Math.sin(eccentricAnomaly);
+  const argument = perihelion - node;
+  const cosNode = Math.cos(node);
+  const sinNode = Math.sin(node);
+  const cosArgument = Math.cos(argument);
+  const sinArgument = Math.sin(argument);
+  const cosInclination = Math.cos(inclination);
+  const sinInclination = Math.sin(inclination);
+
+  return {
+    x: (cosNode * cosArgument - sinNode * sinArgument * cosInclination) * orbitalX +
+      (-cosNode * sinArgument - sinNode * cosArgument * cosInclination) * orbitalY,
+    y: (sinNode * cosArgument + cosNode * sinArgument * cosInclination) * orbitalX +
+      (-sinNode * sinArgument + cosNode * cosArgument * cosInclination) * orbitalY,
+    z: sinArgument * sinInclination * orbitalX + cosArgument * sinInclination * orbitalY,
+  };
+}
+
+function approximatePlanetCoordinates(date) {
+  const days = skyJulianDay(date) - 2451543.5;
+  const planets = [
+    { name: "Mercury", color: "#b9c3cf", node: 48.3313, nodeRate: 3.24587e-5, inclination: 7.0047, inclinationRate: 5e-8, perihelion: 29.1241, perihelionRate: 1.01444e-5, semiMajorAxis: 0.387098, eccentricity: 0.205635, eccentricityRate: 5.59e-10, meanAnomaly: 168.6562, meanAnomalyRate: 4.0923344368 },
+    { name: "Venus", color: "#ffe0a6", node: 76.6799, nodeRate: 2.4659e-5, inclination: 3.3946, inclinationRate: 2.75e-8, perihelion: 54.8910, perihelionRate: 1.38374e-5, semiMajorAxis: 0.72333, eccentricity: 0.006773, eccentricityRate: -1.302e-9, meanAnomaly: 48.0052, meanAnomalyRate: 1.6021302244 },
+    { name: "Mars", color: "#ff826b", node: 49.5574, nodeRate: 2.11081e-5, inclination: 1.8497, inclinationRate: -1.78e-8, perihelion: 286.5016, perihelionRate: 2.92961e-5, semiMajorAxis: 1.523688, eccentricity: 0.093405, eccentricityRate: 2.516e-9, meanAnomaly: 18.6021, meanAnomalyRate: 0.5240207766 },
+    { name: "Jupiter", color: "#f4c27a", node: 100.4542, nodeRate: 2.76854e-5, inclination: 1.3030, inclinationRate: -1.557e-7, perihelion: 273.8777, perihelionRate: 1.64505e-5, semiMajorAxis: 5.20256, eccentricity: 0.048498, eccentricityRate: 4.469e-9, meanAnomaly: 19.8950, meanAnomalyRate: 0.0830853001 },
+    { name: "Saturn", color: "#f2df9b", node: 113.6634, nodeRate: 2.3898e-5, inclination: 2.4886, inclinationRate: -1.081e-7, perihelion: 339.3939, perihelionRate: 2.97661e-5, semiMajorAxis: 9.55475, eccentricity: 0.055546, eccentricityRate: -9.499e-9, meanAnomaly: 316.9670, meanAnomalyRate: 0.0334442282 },
+  ];
+  const earth = orbitalPosition({
+    node: 0, nodeRate: 0, inclination: 0, inclinationRate: 0,
+    perihelion: 282.9404, perihelionRate: 0, semiMajorAxis: 1,
+    eccentricity: 0.016709, eccentricityRate: -1.151e-9,
+    meanAnomaly: 356.0470, meanAnomalyRate: 0.9856002585,
+  }, days);
+  const obliquity = (23.4393 - 3.563e-7 * days) * Math.PI / 180;
+  const toEquatorial = (position) => {
+    const x = position.x;
+    const y = position.y * Math.cos(obliquity) - position.z * Math.sin(obliquity);
+    const z = position.y * Math.sin(obliquity) + position.z * Math.cos(obliquity);
+    return {
+      ra: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360,
+      dec: Math.atan2(z, Math.sqrt(x * x + y * y)) * 180 / Math.PI,
+    };
+  };
+
+  return [
+    { name: "Sun", color: "#ffd166", ...toEquatorial({ x: -earth.x, y: -earth.y, z: -earth.z }) },
+    ...planets.map((planet) => {
+      const position = orbitalPosition(planet, days);
+      return {
+        name: planet.name,
+        color: planet.color,
+        ...toEquatorial({
+          x: position.x - earth.x,
+          y: position.y - earth.y,
+          z: position.z - earth.z,
+        }),
+      };
+    }),
+  ];
+}
+
 async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
   try {
     StatusUI.show(`🌟 Fetching bright catalog (mag < ${magLimit})…`);
@@ -446,6 +528,7 @@ class CosmicWebViewer {
 
       // Create solar system objects
       this.createSolarSystemPoints();
+      window.dispatchEvent(new Event("gaia-catalog-loaded"));
 
       // Constellations are currently disabled; skip line creation for now.
 
@@ -3112,6 +3195,275 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // Expose to global so canvas click handler inside CosmicWebViewer can call it
   window.selectStar = selectStar;
+
+  // Sky Tonight: plot the loaded Gaia stars against the observer's local horizon.
+  const skyDialog = document.getElementById("sky-tonight");
+  const skyCanvas = document.getElementById("sky-map");
+  const skyStatus = document.getElementById("sky-status");
+  const skyLatitude = document.getElementById("sky-latitude");
+  const skyLongitude = document.getElementById("sky-longitude");
+  const skyUtcOffset = document.getElementById("sky-utc-offset");
+  const skyDate = document.getElementById("sky-date");
+  const skyOffset = document.getElementById("sky-time-offset");
+  const skyTimeLabel = document.getElementById("sky-time-label");
+  const skyContext = skyCanvas ? skyCanvas.getContext("2d") : null;
+  let skyObjects = [];
+  let skyFollowNow = true;
+  let skyTimer = null;
+  let skyReturnFocus = null;
+
+  function localDateTimeValue(date, utcOffset) {
+    const pad = (value) => String(value).padStart(2, "0");
+    const observerTime = new Date(date.getTime() + utcOffset * 3600000);
+    return `${observerTime.getUTCFullYear()}-${pad(observerTime.getUTCMonth() + 1)}-${pad(observerTime.getUTCDate())}T${pad(observerTime.getUTCHours())}:${pad(observerTime.getUTCMinutes())}`;
+  }
+
+  function drawSkyMap() {
+    if (!skyCanvas || !skyContext || skyDialog.hidden) return;
+    const latitude = Number(skyLatitude.value);
+    const longitude = Number(skyLongitude.value);
+    const utcOffset = Number(skyUtcOffset.value);
+    const baseWallTime = new Date(`${skyDate.value}:00Z`);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
+        !Number.isFinite(utcOffset) || utcOffset < -12 || utcOffset > 14 ||
+        !skyDate.value || Number.isNaN(baseWallTime.getTime())) {
+      skyStatus.textContent = "Enter valid coordinates, a UTC offset, and local date/time.";
+      return;
+    }
+
+    const wallTime = new Date(baseWallTime.getTime() + Number(skyOffset.value) * 3600000);
+    const date = new Date(wallTime.getTime() - utcOffset * 3600000);
+    const zoneLabel = `UTC${utcOffset >= 0 ? "+" : ""}${utcOffset}`;
+    skyTimeLabel.textContent = `${wallTime.toISOString().slice(0, 16).replace("T", " ")} ${zoneLabel} (${Number(skyOffset.value) > 0 ? "+" : ""}${skyOffset.value} h)`;
+    const rect = skyCanvas.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.round(rect.width * pixelRatio);
+    const pixelHeight = Math.round(rect.height * pixelRatio);
+    if (skyCanvas.width !== pixelWidth || skyCanvas.height !== pixelHeight) {
+      skyCanvas.width = pixelWidth;
+      skyCanvas.height = pixelHeight;
+    }
+    skyContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    const width = rect.width;
+    const height = rect.height;
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const radius = Math.max(100, Math.min(width, height) * 0.43);
+    const background = skyContext.createRadialGradient(centerX, centerY, 8, centerX, centerY, radius);
+    background.addColorStop(0, "#0b1830");
+    background.addColorStop(1, "#020711");
+    skyContext.clearRect(0, 0, width, height);
+    skyContext.fillStyle = background;
+    skyContext.fillRect(0, 0, width, height);
+
+    const altAz = (ra, dec) => {
+      const radians = Math.PI / 180;
+      const julianDay = skyJulianDay(date);
+      const centuries = (julianDay - 2451545.0) / 36525;
+      const gmst = (280.46061837 + 360.98564736629 * (julianDay - 2451545.0) +
+        0.000387933 * centuries * centuries - centuries * centuries * centuries / 38710000) % 360;
+      const localSidereal = (gmst + longitude + 360) % 360;
+      let hourAngle = ((localSidereal - ra + 540) % 360 - 180) * radians;
+      const declination = dec * radians;
+      const lat = latitude * radians;
+      const sinAltitude = Math.sin(declination) * Math.sin(lat) +
+        Math.cos(declination) * Math.cos(lat) * Math.cos(hourAngle);
+      const altitude = Math.asin(Math.max(-1, Math.min(1, sinAltitude)));
+      const azimuth = Math.atan2(
+        Math.sin(hourAngle),
+        Math.cos(hourAngle) * Math.sin(lat) - Math.tan(declination) * Math.cos(lat)
+      ) + Math.PI;
+      return { altitude: altitude / radians, azimuth };
+    };
+
+    skyContext.lineWidth = 1;
+    [0, 30, 60].forEach((altitude) => {
+      const ringRadius = radius * (90 - altitude) / 90;
+      skyContext.beginPath();
+      skyContext.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+      skyContext.strokeStyle = altitude === 0 ? "rgba(130,190,235,0.75)" : "rgba(130,190,235,0.2)";
+      skyContext.stroke();
+      if (altitude > 0) {
+        skyContext.fillStyle = "rgba(170,205,235,0.6)";
+        skyContext.font = "11px system-ui";
+        skyContext.fillText(`${altitude}°`, centerX + 5, centerY - ringRadius + 14);
+      }
+    });
+    for (let azimuth = 0; azimuth < 360; azimuth += 45) {
+      const angle = azimuth * Math.PI / 180;
+      skyContext.beginPath();
+      skyContext.moveTo(centerX, centerY);
+      skyContext.lineTo(centerX + radius * Math.sin(angle), centerY - radius * Math.cos(angle));
+      skyContext.strokeStyle = "rgba(130,190,235,0.12)";
+      skyContext.stroke();
+    }
+    [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([label, azimuth]) => {
+      const angle = azimuth * Math.PI / 180;
+      skyContext.fillStyle = "#b9d8f4";
+      skyContext.font = "bold 13px system-ui";
+      skyContext.textAlign = "center";
+      skyContext.textBaseline = "middle";
+      skyContext.fillText(label, centerX + (radius + 18) * Math.sin(angle), centerY - (radius + 18) * Math.cos(angle));
+    });
+
+    skyObjects = [];
+    const project = (ra, dec) => {
+      const { altitude, azimuth } = altAz(ra, dec);
+      if (altitude < 0) return null;
+      const distanceFromZenith = radius * (90 - altitude) / 90;
+      return {
+        x: centerX + distanceFromZenith * Math.sin(azimuth),
+        y: centerY - distanceFromZenith * Math.cos(azimuth),
+      };
+    };
+    const labels = [];
+    for (const star of viewer.galaxyData) {
+      const magnitude = Number(star.magnitude);
+      if (!Number.isFinite(star.ra) || !Number.isFinite(star.dec) ||
+          !Number.isFinite(magnitude) || magnitude > 5.5) continue;
+      const point = project(star.ra, star.dec);
+      if (!point) continue;
+      const starInfo = viewer.famousStars && viewer.famousStars[star.source_id];
+      const name = starInfo ? starInfo.name : (star.source_id ? `Gaia ${String(star.source_id).slice(-6)}` : "Star");
+      const size = Math.max(1.3, Math.min(4.5, 4.2 - magnitude * 0.5));
+      skyContext.beginPath();
+      skyContext.arc(point.x, point.y, size, 0, Math.PI * 2);
+      skyContext.fillStyle = `rgb(${Math.round((star.r || 0.8) * 255)},${Math.round((star.g || 0.85) * 255)},${Math.round((star.b || 1) * 255)})`;
+      skyContext.shadowColor = skyContext.fillStyle;
+      skyContext.shadowBlur = size > 2.8 ? 8 : 2;
+      skyContext.fill();
+      skyContext.shadowBlur = 0;
+      skyObjects.push({ ...point, size, star, name });
+      if (starInfo && magnitude < 3.5) labels.push({ ...point, name, size });
+    }
+
+    const planets = approximatePlanetCoordinates(date);
+    for (const planet of planets) {
+      const point = project(planet.ra, planet.dec);
+      if (!point) continue;
+      skyContext.beginPath();
+      skyContext.arc(point.x, point.y, planet.name === "Sun" ? 7 : 5, 0, Math.PI * 2);
+      skyContext.fillStyle = planet.color;
+      skyContext.shadowColor = planet.color;
+      skyContext.shadowBlur = 12;
+      skyContext.fill();
+      skyContext.shadowBlur = 0;
+      skyContext.fillStyle = "#f4f7fb";
+      skyContext.font = "12px system-ui";
+      skyContext.textAlign = "left";
+      skyContext.fillText(planet.name, point.x + 9, point.y - 7);
+      skyObjects.push({ ...point, size: 7, planet });
+    }
+
+    const usedLabelPositions = [];
+    for (const label of labels) {
+      if (usedLabelPositions.some((position) => Math.hypot(position.x - label.x, position.y - label.y) < 52)) continue;
+      usedLabelPositions.push(label);
+      skyContext.fillStyle = "#d8eaff";
+      skyContext.font = "11px system-ui";
+      skyContext.textAlign = "left";
+      skyContext.fillText(label.name, label.x + label.size + 4, label.y - label.size - 2);
+    }
+
+    skyStatus.textContent = `${skyObjects.filter((object) => object.star).length} catalog stars above the horizon • ${wallTime.toISOString().slice(0, 16).replace("T", " ")} ${zoneLabel} • Click a star to fly to it`;
+  }
+
+  function setSkyDateToNow() {
+    skyDate.value = localDateTimeValue(new Date(), Number(skyUtcOffset.value));
+    skyOffset.value = "0";
+    skyFollowNow = true;
+    drawSkyMap();
+  }
+
+  function closeSkyTonight() {
+    if (!skyDialog) return;
+    skyDialog.hidden = true;
+    if (skyTimer) {
+      clearInterval(skyTimer);
+      skyTimer = null;
+    }
+    if (skyReturnFocus) skyReturnFocus.focus();
+  }
+
+  const skyOpenButton = document.getElementById("openSkyTonight");
+  if (skyDialog && skyCanvas && skyContext && skyOpenButton) {
+    skyOpenButton.addEventListener("click", () => {
+      skyReturnFocus = document.activeElement;
+      skyDialog.hidden = false;
+      skyUtcOffset.value = (-new Date().getTimezoneOffset() / 60).toString();
+      setSkyDateToNow();
+      document.getElementById("sky-close").focus();
+      if (!viewer.catalogLoaded) skyStatus.textContent = "The star catalog is still loading; the map will populate automatically.";
+      skyTimer = setInterval(() => {
+        if (skyFollowNow && Number(skyOffset.value) === 0) {
+          skyDate.value = localDateTimeValue(new Date(), Number(skyUtcOffset.value));
+          drawSkyMap();
+        }
+      }, 60000);
+    });
+    document.getElementById("sky-close").addEventListener("click", closeSkyTonight);
+    document.getElementById("sky-now").addEventListener("click", setSkyDateToNow);
+    document.getElementById("sky-latitude").addEventListener("input", drawSkyMap);
+    document.getElementById("sky-longitude").addEventListener("input", drawSkyMap);
+    skyUtcOffset.addEventListener("input", drawSkyMap);
+    skyDate.addEventListener("input", () => {
+      skyFollowNow = false;
+      drawSkyMap();
+    });
+    skyOffset.addEventListener("input", () => {
+      skyFollowNow = false;
+      drawSkyMap();
+    });
+    document.getElementById("sky-locate").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        skyStatus.textContent = "Location is unavailable in this browser; enter coordinates instead.";
+        return;
+      }
+      skyStatus.textContent = "Requesting your location…";
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          skyLatitude.value = position.coords.latitude.toFixed(4);
+          skyLongitude.value = position.coords.longitude.toFixed(4);
+          drawSkyMap();
+        },
+        (error) => {
+          skyStatus.textContent = `Could not get location: ${error.message}. You can enter coordinates manually.`;
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      );
+    });
+    skyDialog.addEventListener("click", (event) => {
+      if (event.target === skyDialog) closeSkyTonight();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!skyDialog.hidden && event.key === "Escape") closeSkyTonight();
+    });
+    skyCanvas.addEventListener("click", (event) => {
+      const rect = skyCanvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      let nearest = null;
+      let nearestDistance = Infinity;
+      for (const object of skyObjects) {
+        const distance = Math.hypot(object.x - x, object.y - y);
+        if (distance < Math.max(18, object.size + 5) && distance < nearestDistance) {
+          nearest = object;
+          nearestDistance = distance;
+        }
+      }
+      if (!nearest) return;
+      if (nearest.star) {
+        viewer.navigateToStar(nearest.star);
+        selectStar(nearest.star, nearest.name);
+        closeSkyTonight();
+      } else if (nearest.planet) {
+        skyStatus.textContent = `${nearest.planet.name}: approximate position for the selected date and time.`;
+      }
+    });
+    window.addEventListener("resize", drawSkyMap);
+    window.addEventListener("gaia-catalog-loaded", drawSkyMap);
+  }
 
   // Close info panel
   if (infoClose) {
