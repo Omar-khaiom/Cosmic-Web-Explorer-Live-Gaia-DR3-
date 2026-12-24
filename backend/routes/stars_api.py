@@ -62,12 +62,12 @@ async def query_region(
                 query_time_ms=0
             )
         
-        # Query LOCAL CATALOG (fast SQLite query, no network calls)
-        stars = await local_catalog_service.query_nearby_stars_async(
-            camera_x=0,  # Will implement proper camera position later
-            camera_y=0,
-            camera_z=0,
-            max_distance=1000.0,  # parsecs
+        # Query the local catalog by sky position (no network calls).
+        stars = await local_catalog_service.query_region_async(
+            ra=ra,
+            dec=dec,
+            radius_deg=radius,
+            limit=limit,
             mag_limit=12.0  # Show dimmer stars in zoomed regions
         )
         

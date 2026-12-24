@@ -5,8 +5,9 @@ const API_BASE = (() => {
   if (qp) return qp.replace(/\/$/, '');
   const ls = localStorage.getItem('apiBase');
   if (ls) return ls.replace(/\/$/, '');
-  // Use same origin (backend serves both API and viewer)
-  return window.location.origin;
+  const apiUrl = new URL(window.location.origin);
+  if (apiUrl.port === '3000') apiUrl.port = '5000';
+  return apiUrl.origin;
 })();
 
 const StatusUI = (() => {
@@ -75,6 +76,21 @@ const LoadingUI = (() => {
   return { setProgress, setText, hide };
 })();
 
+function normalizeCatalogStar(star) {
+  return {
+    ...star,
+    source_id: String(star.source_id),
+    parallax: star.parallax ?? star.parallax_mas ?? null,
+    distance_pc: star.distance_pc ?? (
+      Number.isFinite(star.distance_ly) ? star.distance_ly / 3.26156 : null
+    ),
+    magnitude: star.magnitude ?? star.phot_g_mean_mag,
+    color_bp_rp: star.color_bp_rp ?? star.bp_rp ?? null,
+    pm_ra: star.pm_ra ?? star.pmra_mas_yr ?? star.pmra ?? 0,
+    pm_dec: star.pm_dec ?? star.pmdec_mas_yr ?? star.pmdec ?? 0,
+  };
+}
+
 async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
   try {
     StatusUI.show(`🌟 Fetching bright catalog (mag < ${magLimit})…`);
@@ -83,11 +99,31 @@ async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
       `${API_BASE}/api/stars/bright-catalog?mag_limit=${magLimit}`,
       { timeoutMs: 8000, retry: 1 }
     );
-    console.log(`✅ Loaded ${data.count || data.length} stars from backend`);
-    StatusUI.show(`✅ Loaded ${(data.count || data.length).toLocaleString()} bright stars from server`);
-    LoadingUI.setProgress(`${(data.count || data.length).toLocaleString()} stars loaded`);
+
+    const stars = (data.stars || []).map(normalizeCatalogStar);
+    const sourceIds = new Set(stars.map((star) => star.source_id));
+    let curatedCount = 0;
+    try {
+      const response = await fetch('../data/bright_catalog.json');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const curatedStars = await response.json();
+      for (const star of curatedStars) {
+        const normalized = normalizeCatalogStar(star);
+        if (sourceIds.has(normalized.source_id)) continue;
+        sourceIds.add(normalized.source_id);
+        stars.push(normalized);
+        curatedCount++;
+      }
+    } catch (error) {
+      console.warn('⚠️ Curated bright-star catalog unavailable:', error.message);
+    }
+
+    const catalog = { ...data, stars, count: stars.length };
+    console.log(`✅ Loaded ${catalog.count} stars (${curatedCount} curated additions)`);
+    StatusUI.show(`✅ Loaded ${catalog.count.toLocaleString()} bright stars`);
+    LoadingUI.setProgress(`${catalog.count.toLocaleString()} stars loaded`);
     setTimeout(() => StatusUI.hide(), 2000);
-    return data;
+    return catalog;
   } catch (e) {
     console.warn('⚠️ Backend unavailable, loading offline catalog:', e.message);
     StatusUI.show('⚠️ Backend unavailable. Loading offline catalog…', 'warn');
@@ -97,11 +133,12 @@ async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
       const res = await fetch('../data/bright_catalog.json');
       if (!res.ok) throw new Error('Offline catalog not found');
       const data = await res.json();
-      console.log(`📦 Loaded ${data.length} stars from offline catalog`);
-      StatusUI.show(`📦 Offline mode: ${data.length.toLocaleString()} stars loaded`, 'warn');
-      LoadingUI.setProgress(`${data.length.toLocaleString()} stars (offline)`);
+      const stars = data.map(normalizeCatalogStar);
+      console.log(`📦 Loaded ${stars.length} stars from offline catalog`);
+      StatusUI.show(`📦 Offline mode: ${stars.length.toLocaleString()} stars loaded`, 'warn');
+      LoadingUI.setProgress(`${stars.length.toLocaleString()} stars (offline)`);
       setTimeout(() => StatusUI.hide(), 2500);
-      return { stars: data, count: data.length, cached: false, offline: true };
+      return { stars, count: stars.length, cached: false, offline: true };
     } catch (fallbackErr) {
       console.error('❌ Failed to load offline catalog:', fallbackErr);
       StatusUI.show('❌ Failed to load star catalog. Check backend or offline data.', 'error');
@@ -161,6 +198,9 @@ class CosmicWebViewer {
     this.frameCount = 0;
     this.fps = 0;
     this.lastFpsTime = performance.now();
+    this.nearestStar = null;
+    this.nearestStarDistance = Infinity;
+    this.lastNearestStarUpdate = 0;
 
     // Time / motion controls
     this.timeWarpEnabled = false;
@@ -190,7 +230,7 @@ class CosmicWebViewer {
     this.solarSystemPoints = null;
 
     // Live API integration
-    this.apiUrl = "http://localhost:5000";
+    this.apiUrl = API_BASE;
     this.isLoadingData = false;
     this.lastLoadPosition = new THREE.Vector3();
     this.loadRadius = 1000; // Load new data when camera moves this far
@@ -285,12 +325,11 @@ class CosmicWebViewer {
     // Load 20K star catalog with real 3D positions
     await this.loadBrightCatalog();
 
-    this.updateStatus(
-      "Ready! Exploring 20K stars in TRUE 3D. WASD to move, drag to look. Press ? for help."
-    );
     this.animate();
 
-    console.log("✅ 3D Space Explorer ready with 20K Gaia stars!");
+    console.log(
+      `✅ 3D Space Explorer initialized (${this.loadedStarCount.toLocaleString()} stars loaded).`
+    );
   }
 
   // Setup keyboard shortcuts listener
@@ -1351,10 +1390,12 @@ class CosmicWebViewer {
         distance = 1000.0 / star.parallax; // Convert parallax to parsecs
         // Cap extreme distances for rendering
         distance = Math.min(distance, 10000); // Max 10,000 parsecs
+      } else if (star.distance_pc > 0) {
+        distance = star.distance_pc;
       } else {
         // No parallax data - use magnitude-based estimate
         // Rough estimate: distance increases exponentially with magnitude
-        const mag = star.magnitude || 10.0;
+        const mag = Number.isFinite(star.magnitude) ? star.magnitude : 10.0;
         distance = Math.pow(10, (mag - 5) / 5 + 1); // Distance modulus approximation
         distance = Math.min(distance, 10000);
       }
@@ -1388,7 +1429,7 @@ class CosmicWebViewer {
         r: color[0],
         g: color[1],
         b: color[2],
-        magnitude: star.magnitude || 10.0,
+        magnitude: Number.isFinite(star.magnitude) ? star.magnitude : 10.0,
         distance: distance,
         distance_ly: distance * 3.26156,
         // Store ALL original data for search/info panel
@@ -1488,6 +1529,9 @@ class CosmicWebViewer {
       if (this.points.geometry) this.points.geometry.dispose();
       this.points = null;
     }
+    this.nearestStar = null;
+    this.nearestStarDistance = Infinity;
+    this.lastNearestStarUpdate = 0;
 
     const count = this.galaxyData.length;
     const positions = new Float32Array(count * 3);
@@ -1555,13 +1599,13 @@ class CosmicWebViewer {
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
 
-    // Draw glow-like circular gradient with softer falloff
+    // Keep a bright core while limiting the halo that builds up in dense fields.
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gradient.addColorStop(0, "rgba(255,255,255,1.0)");
-    gradient.addColorStop(0.1, "rgba(255,255,255,0.9)");
-    gradient.addColorStop(0.25, "rgba(255,255,255,0.6)");
-    gradient.addColorStop(0.5, "rgba(255,255,255,0.3)");
-    gradient.addColorStop(0.75, "rgba(255,255,255,0.1)");
+    gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+    gradient.addColorStop(0.05, "rgba(255,255,255,0.72)");
+    gradient.addColorStop(0.12, "rgba(255,255,255,0.32)");
+    gradient.addColorStop(0.25, "rgba(255,255,255,0.08)");
+    gradient.addColorStop(0.5, "rgba(255,255,255,0.015)");
     gradient.addColorStop(1, "rgba(255,255,255,0)");
 
     ctx.fillStyle = gradient;
@@ -1593,12 +1637,11 @@ class CosmicWebViewer {
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           vDistance = length(position); // Distance from camera for fog
           
-          // INCREASED twinkling (30% size variation - much more visible!)
-          float twinkleAmount = 0.30;
+          float twinkleAmount = 0.08;
           float pulse = sin(time * 1.5 + twinkle * 6.28) * 0.5 + 0.5;
           float sizeMultiplier = 1.0 + (pulse * twinkleAmount);
-          
-          gl_PointSize = size * sizeMultiplier * starSizeScale * (300.0 / -mvPosition.z);
+
+          gl_PointSize = clamp(size * sizeMultiplier * starSizeScale * (300.0 / -mvPosition.z), 1.0, 32.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
@@ -1622,19 +1665,13 @@ class CosmicWebViewer {
           float lum = dot(vColor, luminance);
           vec3 saturatedColor = mix(vec3(lum), vColor, 1.5);
           
-          // Gentler brightness boost
-          vec3 boostedColor = saturatedColor * (1.3 + vBrightness * 0.4) * intensity;
+          vec3 boostedColor = saturatedColor * (0.9 + vBrightness * 0.25) * intensity;
           
           // Apply distance fog with dark blue tint
           vec3 fogColor = vec3(0.0, 0.0, 0.02);
           vec3 finalColor = mix(fogColor, boostedColor, fogFactor);
           
-          gl_FragColor = vec4(finalColor, fogFactor) * tex;
-          
-          // Extra brightness for very bright stars
-          if (vBrightness > 0.8) {
-            gl_FragColor.rgb *= 1.3 * intensity;
-          }
+          gl_FragColor = vec4(finalColor, fogFactor * 0.65) * tex;
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -1768,18 +1805,25 @@ class CosmicWebViewer {
     this.velocity = distance / delta;
     this.lastCameraPosition.copy(currentPos);
 
-    // Find nearest star
-    let nearestStar = null;
-    let nearestDistance = Infinity;
+    // Refresh the nearest-star readout less often than the render loop.
+    if (now - this.lastNearestStarUpdate >= 500) {
+      let nearestDistanceSquared = Infinity;
+      this.nearestStar = null;
 
-    for (const star of this.galaxyData) {
-      if (star.pos) {
-        const dist = currentPos.distanceTo(star.pos);
-        if (dist < nearestDistance) {
-          nearestDistance = dist;
-          nearestStar = star;
+      for (const star of this.galaxyData) {
+        if (star.pos) {
+          const dx = currentPos.x - star.pos.x;
+          const dy = currentPos.y - star.pos.y;
+          const dz = currentPos.z - star.pos.z;
+          const distanceSquared = dx * dx + dy * dy + dz * dz;
+          if (distanceSquared < nearestDistanceSquared) {
+            nearestDistanceSquared = distanceSquared;
+            this.nearestStar = star;
+          }
         }
       }
+      this.nearestStarDistance = Math.sqrt(nearestDistanceSquared);
+      this.lastNearestStarUpdate = now;
     }
 
     // Update HUD elements
@@ -1797,27 +1841,29 @@ class CosmicWebViewer {
 
     const countEl = document.getElementById("galaxyCount");
     if (countEl) {
-      if (nearestStar && nearestDistance < 1000) {
+      if (this.nearestStar && this.nearestStarDistance < 1000) {
         // Check if it's a famous star
         let starName;
         const starInfo = this.famousStars
-          ? this.famousStars[nearestStar.source_id]
+          ? this.famousStars[this.nearestStar.source_id]
           : null;
         if (starInfo) {
           starName = `✨ ${starInfo.name}`;
         } else {
-          starName = nearestStar.source_id
-            ? `Gaia ${nearestStar.source_id.toString().slice(-6)}`
+          starName = this.nearestStar.source_id
+            ? `Gaia ${this.nearestStar.source_id.toString().slice(-6)}`
             : "Unknown";
         }
-        const mag = nearestStar.magnitude
-          ? nearestStar.magnitude.toFixed(1)
+        const mag = this.nearestStar.magnitude
+          ? this.nearestStar.magnitude.toFixed(1)
           : "?";
-        countEl.textContent = `${
+        const text = `${
           this.loadedStarCount
-        } • Nearest: ${starName} (${nearestDistance.toFixed(1)}pc, mag ${mag})`;
+        } • Nearest: ${starName} (${this.nearestStarDistance.toFixed(1)}pc, mag ${mag})`;
+        if (countEl.textContent !== text) countEl.textContent = text;
       } else {
-        countEl.textContent = this.loadedStarCount.toString();
+        const text = this.loadedStarCount.toString();
+        if (countEl.textContent !== text) countEl.textContent = text;
       }
     }
   }
@@ -2936,44 +2982,44 @@ window.addEventListener("DOMContentLoaded", () => {
     selectedStar = { star, name };
     
     console.log(`📋 Opening info panel for: ${name}`, star);
+
+    const distPc = star.parallax_mas > 0 ? (1000 / star.parallax_mas) : (star.distance || 0);
+    const distLy = distPc * 3.26156;
+    const distStr = distLy < 100 ? `${distLy.toFixed(2)} ly (${distPc.toFixed(2)} pc)` :
+      `${distLy.toFixed(0)} ly (${distPc.toFixed(0)} pc)`;
+
+    const appMag = star.phot_g_mean_mag?.toFixed(2) || star.magnitude?.toFixed(2) || "—";
+    const absMag = (star.phot_g_mean_mag || star.magnitude) ?
+      ((star.phot_g_mean_mag || star.magnitude) - 5 * Math.log10(distPc / 10)).toFixed(2) : "—";
+
+    const colorIndex = star.bp_rp?.toFixed(2) || "—";
+    let spectralClass = "Unknown";
+    let spectralColor = "#999";
+    if (star.bp_rp !== undefined) {
+      if (star.bp_rp < 0.0) {
+        spectralClass = "O-B (Blue)";
+        spectralColor = "#88bbff";
+      } else if (star.bp_rp < 0.5) {
+        spectralClass = "A-F (White)";
+        spectralColor = "#cce5ff";
+      } else if (star.bp_rp < 1.0) {
+        spectralClass = "F-G (Yellow-White)";
+        spectralColor = "#fff3b0";
+      } else if (star.bp_rp < 1.5) {
+        spectralClass = "G-K (Yellow-Orange)";
+        spectralColor = "#ffd494";
+      } else {
+        spectralClass = "K-M (Orange-Red)";
+        spectralColor = "#ffaa66";
+      }
+    }
+
+    const pmra = star.pmra_mas_yr?.toFixed(2) || "—";
+    const pmdec = star.pmdec_mas_yr?.toFixed(2) || "—";
     
     // Show info panel
     if (infoPanel && infoStarName && infoContent) {
       infoStarName.textContent = name;
-      
-      const distPc = star.parallax_mas > 0 ? (1000 / star.parallax_mas) : (star.distance || 0);
-      const distLy = distPc * 3.26156;
-      const distStr = distLy < 100 ? `${distLy.toFixed(2)} ly (${distPc.toFixed(2)} pc)` : 
-                                     `${distLy.toFixed(0)} ly (${distPc.toFixed(0)} pc)`;
-      
-      const appMag = star.phot_g_mean_mag?.toFixed(2) || star.magnitude?.toFixed(2) || "—";
-      const absMag = (star.phot_g_mean_mag || star.magnitude) ? 
-        ((star.phot_g_mean_mag || star.magnitude) - 5 * Math.log10(distPc / 10)).toFixed(2) : "—";
-      
-      const colorIndex = star.bp_rp?.toFixed(2) || "—";
-      let spectralClass = "Unknown";
-      let spectralColor = "#999";
-      if (star.bp_rp !== undefined) {
-        if (star.bp_rp < 0.0) { 
-          spectralClass = "O-B (Blue)"; 
-          spectralColor = "#88bbff";
-        } else if (star.bp_rp < 0.5) { 
-          spectralClass = "A-F (White)"; 
-          spectralColor = "#cce5ff";
-        } else if (star.bp_rp < 1.0) { 
-          spectralClass = "F-G (Yellow-White)"; 
-          spectralColor = "#fff3b0";
-        } else if (star.bp_rp < 1.5) { 
-          spectralClass = "G-K (Yellow-Orange)"; 
-          spectralColor = "#ffd494";
-        } else { 
-          spectralClass = "K-M (Orange-Red)"; 
-          spectralColor = "#ffaa66";
-        }
-      }
-      
-      const pmra = star.pmra_mas_yr?.toFixed(2) || "—";
-      const pmdec = star.pmdec_mas_yr?.toFixed(2) || "—";
       
       infoContent.innerHTML = `
         <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:13px;">

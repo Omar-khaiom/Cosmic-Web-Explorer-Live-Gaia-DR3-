@@ -76,7 +76,7 @@ class GaiaCatalogDownloader:
         
         query = f"""
         SELECT
-            source_id,
+            CAST(source_id AS VARCHAR(20)) AS source_id,
             ra, dec,
             parallax, parallax_error,
             pmra, pmdec,
