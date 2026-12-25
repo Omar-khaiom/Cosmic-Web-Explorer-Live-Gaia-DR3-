@@ -42,15 +42,15 @@ async function fetchJSONWithTimeout(url, { timeoutMs = 8000, retry = 1 } = {}) {
   
   try {
     const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
     return await res.json();
   } catch (err) {
-    clearTimeout(timer);
     if (retry > 0 && err.name !== 'AbortError') {
       return fetchJSONWithTimeout(url, { timeoutMs, retry: retry - 1 });
     }
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -232,6 +232,49 @@ async function fetchBrightCatalogWithFallback(magLimit = 7.0) {
   }
 }
 
+async function fetchGalaxyCatalogWithFallback(magLimit = 7.0) {
+  let atlas;
+  try {
+    StatusUI.show('🌌 Loading the 100,000-star Gaia DR3 Galaxy sample…');
+    LoadingUI.setProgress('Loading measured Gaia DR3 Galaxy sample...');
+    atlas = await fetchJSONWithTimeout(
+      `${API_BASE}/api/stars/galaxy-atlas?max_stars=100000`,
+      { timeoutMs: 120000, retry: 1 }
+    );
+    if (!Array.isArray(atlas.stars) || atlas.stars.length === 0) {
+      throw new Error('The Gaia galaxy-atlas API returned no stars.');
+    }
+  } catch (error) {
+    const brightCatalog = await fetchBrightCatalogWithFallback(magLimit);
+    return {
+      ...brightCatalog,
+      atlasError: error.message,
+      atlasCount: 0,
+      brightCount: brightCatalog.stars.length,
+      mergedCount: 0,
+    };
+  }
+
+  const brightCatalog = await fetchBrightCatalogWithFallback(magLimit);
+  const starsById = new Map(
+    atlas.stars.map((star) => [String(star.source_id), normalizeCatalogStar(star)])
+  );
+  for (const star of brightCatalog.stars) {
+    starsById.set(String(star.source_id), normalizeCatalogStar(star));
+  }
+
+  const stars = [...starsById.values()];
+  return {
+    ...atlas,
+    stars,
+    count: stars.length,
+    atlasCount: atlas.stars.length,
+    brightCount: brightCatalog.stars.length,
+    mergedCount: stars.length - atlas.stars.length,
+    atlasStars: atlas.stars,
+  };
+}
+
 // Bind retry button
 StatusUI.onRetry(() => {
   console.log('🔄 Retrying...');
@@ -248,6 +291,7 @@ class CosmicWebViewer {
     this.camera = null;
     this.renderer = null;
     this.galaxyData = [];
+    this.galaxyAtlasData = null;
     this.points = null;
 
     // Control state
@@ -364,7 +408,7 @@ class CosmicWebViewer {
   }
 
   async init() {
-    this.updateStatus("Loading bright star catalog from Gaia DR3...");
+    this.updateStatus("Loading Gaia DR3 Galaxy sample...");
 
     this.setupScene();
     this.setupCamera();
@@ -379,7 +423,7 @@ class CosmicWebViewer {
     // Load solar system data
     await this.loadSolarSystem();
 
-    // Load 20K star catalog with real 3D positions
+    // Load the measured Galaxy sample plus the local bright-star catalog.
     await this.loadBrightCatalog();
 
     this.animate();
@@ -474,23 +518,25 @@ class CosmicWebViewer {
   // Load full-sky bright star catalog
   async loadBrightCatalog() {
     try {
-      this.updateStatus("Loading local Gaia DR3 bright catalog...");
-      console.log("🌟 Fetching local bright catalog (mag < 7.0)...");
+      this.updateStatus("Loading the Gaia DR3 Galaxy sample...");
+      console.log("🌌 Fetching Gaia DR3 Galaxy sample and local bright catalog...");
 
-      // Use fallback-enabled fetch
-      const data = await fetchBrightCatalogWithFallback(7.0);
+      const data = await fetchGalaxyCatalogWithFallback(7.0);
 
       console.log(
         `✅ Loaded ${
           data.count || data.stars?.length || 0
-        } stars from Gaia DR3 (${data.query_time_ms ? data.query_time_ms.toFixed(0) + 'ms' : 'offline'}, cached: ${
+        } stars into 3D (${data.atlasCount || 0} Gaia atlas + ${
+          data.brightCount || 0
+        } bright; ${data.query_time_ms ? data.query_time_ms.toFixed(0) + 'ms' : 'bundled/offline'}, cached: ${
           data.cached || false
         })`
       );
 
-      // Convert to our format and render on sphere
+      // Keep the all-sky Gaia sample and bright named stars in the same 3D layer.
+      this.galaxyAtlasData = data.atlasStars || null;
       this.galaxyData = this.convertApiStarsToGalaxyData(data.stars);
-      this.loadedStarCount = data.count || data.stars?.length || 0;
+      this.loadedStarCount = this.galaxyData.length;
       this.catalogLoaded = true;
 
       // Render the full sky
@@ -502,12 +548,13 @@ class CosmicWebViewer {
 
       // Constellations are currently disabled; skip line creation for now.
 
-      this.updateStatus(
-        `Viewing ${this.loadedStarCount} stars from Gaia DR3 (TRUE 3D with real distances)`
-      );
+      this.updateStatus(data.atlasError
+        ? `Galaxy sample unavailable (${data.atlasError}); viewing ${this.loadedStarCount.toLocaleString()} local bright stars only.`
+        : `Viewing ${this.loadedStarCount.toLocaleString()} Gaia DR3 stars in 3D (${data.atlasCount.toLocaleString()} Galaxy sample + ${data.brightCount.toLocaleString()} bright catalog)`);
       
       // Hide loading overlay
       LoadingUI.setText('Welcome to the cosmos!');
+      LoadingUI.setProgress(`${this.loadedStarCount.toLocaleString()} Gaia DR3 stars loaded`);
       setTimeout(() => LoadingUI.hide(), 300);
       
     } catch (error) {
@@ -1055,8 +1102,6 @@ class CosmicWebViewer {
       let distance;
       if (star.parallax && star.parallax > 0) {
         distance = 1000.0 / star.parallax; // Convert parallax to parsecs
-        // Cap extreme distances for rendering
-        distance = Math.min(distance, 10000); // Max 10,000 parsecs
       } else if (star.distance_pc > 0) {
         distance = star.distance_pc;
       } else {
@@ -1064,7 +1109,7 @@ class CosmicWebViewer {
         // Rough estimate: distance increases exponentially with magnitude
         const mag = Number.isFinite(star.magnitude) ? star.magnitude : 10.0;
         distance = Math.pow(10, (mag - 5) / 5 + 1); // Distance modulus approximation
-        distance = Math.min(distance, 10000);
+        distance = Math.min(distance, 50000);
       }
 
       const pos = this.equatorialToPosition(star.ra, star.dec, distance);
@@ -1104,6 +1149,11 @@ class CosmicWebViewer {
         ra: star.ra,
         dec: star.dec,
         parallax_mas: star.parallax,
+        parallax_error_mas: star.parallax_error,
+        parallax_snr: star.parallax_snr,
+        ruwe: star.ruwe,
+        radial_velocity: star.radial_velocity,
+        distance_pc: distance,
         pmra_mas_yr: star.pm_ra,
         pmdec_mas_yr: star.pm_dec,
         phot_g_mean_mag: star.magnitude,
@@ -1247,10 +1297,11 @@ class CosmicWebViewer {
         void main() {
           vec4 tex = texture2D(pointTexture, gl_PointCoord);
           
-          // Distance fog for better depth perception (200-600pc range)
+          // Fade distant stars, but keep the all-sky Gaia sample visible.
           float fogStart = 200.0;
           float fogEnd = 600.0;
           float fogFactor = clamp((fogEnd - vDistance) / (fogEnd - fogStart), 0.0, 1.0);
+          float visibility = mix(0.35, 1.0, fogFactor);
           
           // Fine-tuned color saturation (richer colors)
           vec3 luminance = vec3(0.299, 0.587, 0.114);
@@ -1259,11 +1310,7 @@ class CosmicWebViewer {
           
           vec3 boostedColor = saturatedColor * (0.9 + vBrightness * 0.25) * intensity;
           
-          // Apply distance fog with dark blue tint
-          vec3 fogColor = vec3(0.0, 0.0, 0.02);
-          vec3 finalColor = mix(fogColor, boostedColor, fogFactor);
-          
-          gl_FragColor = vec4(finalColor, fogFactor * 0.65) * tex;
+          gl_FragColor = vec4(boostedColor, visibility * 0.65) * tex;
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -2861,6 +2908,357 @@ window.addEventListener("DOMContentLoaded", () => {
     });
     window.addEventListener("resize", drawSkyMap);
     window.addEventListener("gaia-catalog-loaded", drawSkyMap);
+  }
+
+  const mwDialog = document.getElementById("milky-way-map");
+  const mwCanvas = document.getElementById("mw-canvas");
+  const mwContext = mwCanvas ? mwCanvas.getContext("2d") : null;
+  const mwStatus = document.getElementById("mw-status");
+  const mwRadius = document.getElementById("mw-radius");
+  let galaxyAtlas = null;
+  let maserTracers = null;
+  let atlasRequest = null;
+  const neighborhoodCache = new Map();
+  const localFallbackCache = new Map();
+  const solarRadiusKpc = 8.15;
+  const galaxyRadiusKpc = 22;
+  const armModels = [
+    { name: "Scutum-Centaurus", radius: 5.493, pitch: -12.04, color: "#ff9f68" },
+    { name: "Sagittarius-Carina", radius: 6.878, pitch: -12.07, color: "#ffd166" },
+    { name: "Orion Local", radius: 8.719, pitch: -12.43, color: "#64d9ff" },
+    { name: "Perseus", radius: 10.470, pitch: -12.07, color: "#b69cff" },
+    { name: "Norma-Outer", radius: 12.289, pitch: -12.43, color: "#ff76a5" },
+  ];
+
+  function equatorialToGalactic(star) {
+    const radians = Math.PI / 180;
+    const ra = Number(star.ra) * radians;
+    const dec = Number(star.dec) * radians;
+    const x = Math.cos(dec) * Math.cos(ra);
+    const y = Math.cos(dec) * Math.sin(ra);
+    const z = Math.sin(dec);
+    const distance = Number(star.distance_pc) / 1000;
+    const towardCenter = (-0.0548755604 * x - 0.8734370902 * y - 0.4838350155 * z) * distance;
+    const rotationDirection = (0.4941094279 * x - 0.4448296300 * y + 0.7469822445 * z) * distance;
+    return {
+      x: solarRadiusKpc - towardCenter,
+      y: rotationDirection,
+      towardCenter,
+    };
+  }
+
+  function starsWithinRadius(stars, radiusPc) {
+    return (Array.isArray(stars) ? stars : []).flatMap((star) => {
+      const distancePc = Number(star.distance_pc ?? star.distance ??
+        (Number(star.distance_ly) / 3.26156));
+      if (!Number.isFinite(Number(star.ra)) || !Number.isFinite(Number(star.dec)) ||
+          !Number.isFinite(distancePc) || distancePc <= 0 || distancePc > radiusPc) return [];
+      return [{ ...star, distance_pc: distancePc }];
+    });
+  }
+
+  function drawMilkyWayMap() {
+    if (!mwCanvas || !mwContext || !mwDialog || mwDialog.hidden) return;
+    const bounds = mwCanvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.round(bounds.width * pixelRatio);
+    const pixelHeight = Math.round(bounds.height * pixelRatio);
+    if (mwCanvas.width !== pixelWidth || mwCanvas.height !== pixelHeight) {
+      mwCanvas.width = pixelWidth;
+      mwCanvas.height = pixelHeight;
+    }
+    mwContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    mwContext.clearRect(0, 0, bounds.width, bounds.height);
+
+    const radius = Number(mwRadius.value);
+    const neighborhoodStars = neighborhoodCache.get(radius) || localFallbackCache.get(radius) || [];
+    const brightCatalogFallback = galaxyAtlas ? [] : starsWithinRadius(
+      viewer.galaxyData,
+      Number.MAX_SAFE_INTEGER
+    );
+    const atlasStars = galaxyAtlas || brightCatalogFallback;
+    const compact = bounds.width < 720;
+    const panels = compact
+      ? [
+          { x: 10, y: 10, width: bounds.width - 20, height: bounds.height * 0.52 - 15, local: false },
+          { x: 10, y: bounds.height * 0.52 + 5, width: bounds.width - 20, height: bounds.height * 0.48 - 15, local: true },
+        ]
+      : [
+          { x: 10, y: 10, width: bounds.width * 0.67 - 15, height: bounds.height - 20, local: false },
+          { x: bounds.width * 0.67 + 5, y: 10, width: bounds.width * 0.33 - 15, height: bounds.height - 20, local: true },
+        ];
+
+    for (const panel of panels) {
+      const { x, y, width, height, local } = panel;
+      const centerX = x + width / 2;
+      const centerY = y + height / 2 + 8;
+      const worldRadius = local ? radius / 1000 : galaxyRadiusKpc;
+      const scale = Math.max(0.01, Math.min((width - 46) / (2 * worldRadius), (height - 56) / (2 * worldRadius)));
+      const stars = local ? neighborhoodStars : atlasStars;
+      const toCanvas = (worldX, worldY) => ({
+        x: centerX + worldX * scale,
+        y: centerY - worldY * scale,
+      });
+
+      mwContext.fillStyle = "rgba(2, 7, 17, 0.84)";
+      mwContext.fillRect(x, y, width, height);
+      mwContext.save();
+      mwContext.beginPath();
+      mwContext.rect(x + 1, y + 1, width - 2, height - 2);
+      mwContext.clip();
+      mwContext.textAlign = "left";
+      mwContext.textBaseline = "top";
+      mwContext.font = "12px system-ui";
+      mwContext.fillStyle = "#d9eaff";
+      mwContext.fillText(
+        local
+          ? `SUN NEIGHBORHOOD · ±${radius} pc · ${stars.length.toLocaleString()} stars`
+          : `MILKY WAY · ${atlasStars.length.toLocaleString()} Gaia · ${maserTracers?.length || 0} masers`,
+        x + 12,
+        y + 10
+      );
+
+      const gridColor = "rgba(135, 174, 211, 0.16)";
+      mwContext.strokeStyle = gridColor;
+      mwContext.lineWidth = 1;
+      const rings = local ? [0.25, 0.5, 0.75, 1] : [5, 10, 15, 20];
+      for (const ring of rings) {
+        mwContext.beginPath();
+        mwContext.arc(centerX, centerY, ring * scale, 0, Math.PI * 2);
+        mwContext.stroke();
+        mwContext.fillStyle = "rgba(153, 183, 212, 0.72)";
+        mwContext.font = "10px system-ui";
+        const ringLabel = local ? `${Math.round(ring * radius)} pc` : `${ring} kpc`;
+        mwContext.fillText(ringLabel, centerX + 4, centerY - ring * scale + 3);
+      }
+
+      if (!local) {
+        mwContext.strokeStyle = "rgba(160, 190, 220, 0.22)";
+        mwContext.beginPath();
+        mwContext.moveTo(centerX - 15 * scale, centerY);
+        mwContext.lineTo(centerX + 15 * scale, centerY);
+        mwContext.moveTo(centerX, centerY - 15 * scale);
+        mwContext.lineTo(centerX, centerY + 15 * scale);
+        mwContext.stroke();
+      }
+
+      for (const arm of armModels) {
+        const pitch = arm.pitch * Math.PI / 180;
+        let penDown = false;
+        mwContext.beginPath();
+        for (let step = 0; step <= 720; step += 1) {
+          const angle = -Math.PI * 2 + (step / 720) * Math.PI * 4;
+          const armRadius = arm.radius * Math.exp(angle * Math.tan(pitch));
+          if (armRadius < (local ? Math.max(0.01, (solarRadiusKpc - radius / 1000)) : 2) ||
+              armRadius > (local ? solarRadiusKpc + radius / 1000 : 15)) {
+            penDown = false;
+            continue;
+          }
+          const globalX = armRadius * Math.cos(angle);
+          const globalY = armRadius * Math.sin(angle);
+          const point = local
+            ? toCanvas(solarRadiusKpc - globalX, globalY)
+            : toCanvas(globalX, globalY);
+          if (!penDown) {
+            mwContext.moveTo(point.x, point.y);
+            penDown = true;
+          } else {
+            mwContext.lineTo(point.x, point.y);
+          }
+        }
+        mwContext.strokeStyle = arm.color;
+        mwContext.globalAlpha = local ? 0.75 : 0.68;
+        mwContext.lineWidth = local ? 2 : 2.2;
+        mwContext.stroke();
+        mwContext.globalAlpha = 1;
+      }
+
+      for (const star of stars) {
+        if (!Number.isFinite(Number(star.ra)) || !Number.isFinite(Number(star.dec)) ||
+            !Number.isFinite(Number(star.distance_pc))) continue;
+        const galactic = equatorialToGalactic(star);
+        const worldX = local ? galactic.towardCenter : galactic.x;
+        const worldY = galactic.y;
+        if (local && Math.hypot(worldX, worldY) > radius / 1000) continue;
+        const point = toCanvas(worldX, worldY);
+        const red = Math.round(Math.max(0, Math.min(1, Number(star.r) || 0.75)) * 255);
+        const green = Math.round(Math.max(0, Math.min(1, Number(star.g) || 0.82)) * 255);
+        const blue = Math.round(Math.max(0, Math.min(1, Number(star.b) || 1)) * 255);
+        mwContext.beginPath();
+        mwContext.arc(point.x, point.y, local ? 1.2 : 1, 0, Math.PI * 2);
+        mwContext.fillStyle = `rgba(${red},${green},${blue},0.68)`;
+        mwContext.fill();
+      }
+
+      if (!local && Array.isArray(maserTracers)) {
+        for (const tracer of maserTracers) {
+          const parallax = Number(tracer.parallax_mas);
+          if (!Number.isFinite(parallax) || parallax <= 0) continue;
+          const galactic = equatorialToGalactic({
+            ...tracer,
+            distance_pc: 1000 / parallax,
+          });
+          const point = toCanvas(galactic.x, galactic.y);
+          mwContext.save();
+          mwContext.translate(point.x, point.y);
+          mwContext.rotate(Math.PI / 4);
+          mwContext.fillStyle = "#ff69e8";
+          mwContext.fillRect(-2.2, -2.2, 4.4, 4.4);
+          mwContext.restore();
+        }
+      }
+
+      const sun = toCanvas(local ? 0 : solarRadiusKpc, 0);
+      mwContext.beginPath();
+      mwContext.arc(sun.x, sun.y, 4, 0, Math.PI * 2);
+      mwContext.fillStyle = "#fff2a8";
+      mwContext.shadowColor = "#ffe477";
+      mwContext.shadowBlur = 12;
+      mwContext.fill();
+      mwContext.shadowBlur = 0;
+      mwContext.fillStyle = "#fff2c6";
+      mwContext.font = "11px system-ui";
+      mwContext.fillText(local ? "Sun / Earth" : "Sun / Earth", sun.x + 7, sun.y + 6);
+
+      if (!local) {
+        mwContext.textAlign = "left";
+        mwContext.font = "10px system-ui";
+        for (const [index, arm] of armModels.entries()) {
+          mwContext.fillStyle = arm.color;
+          const angle = -0.5 + index * 0.7;
+          const armRadius = arm.radius * Math.exp(angle * Math.tan(arm.pitch * Math.PI / 180));
+          const label = toCanvas(armRadius * Math.cos(angle), armRadius * Math.sin(angle));
+          mwContext.fillText(arm.name, label.x + 4, label.y - 5);
+        }
+      }
+
+      mwContext.restore();
+      mwContext.strokeStyle = "rgba(100, 181, 246, 0.28)";
+      mwContext.strokeRect(x, y, width, height);
+    }
+  }
+
+  function loadNeighborhood() {
+    if (!mwRadius || !mwStatus) return;
+    const radius = Number(mwRadius.value);
+    if (galaxyAtlas) {
+      const stars = starsWithinRadius(galaxyAtlas, radius);
+      neighborhoodCache.set(radius, stars);
+      mwStatus.textContent =
+        `Loaded ${galaxyAtlas.length.toLocaleString()} Gaia DR3 stars across the atlas; ` +
+        `${stars.length.toLocaleString()} fall within ${radius.toLocaleString()} pc. ` +
+        `${maserTracers?.length || 0} VLBI maser anchors are shown separately.`;
+      drawMilkyWayMap();
+      return;
+    }
+    localFallbackCache.set(radius, starsWithinRadius(viewer.galaxyData, radius));
+    return loadGalaxyAtlas();
+  }
+
+  async function loadGalaxyAtlas() {
+    if (!mwRadius || !mwStatus) return;
+    if (!galaxyAtlas && Array.isArray(viewer.galaxyAtlasData)) {
+      galaxyAtlas = viewer.galaxyAtlasData;
+    }
+    if (galaxyAtlas && Array.isArray(maserTracers)) {
+      loadNeighborhood();
+      return;
+    }
+    if (atlasRequest) return atlasRequest;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000);
+    mwStatus.textContent = "Loading the quality-filtered Gaia DR3 all-sky sample…";
+    const request = (async () => {
+      try {
+        let payload;
+        if (galaxyAtlas) {
+          payload = {
+            count: galaxyAtlas.length,
+            stars: galaxyAtlas,
+            data_source: "Gaia DR3 via MAST TAP",
+            cached: true,
+          };
+        } else {
+          const atlasResponse = await fetch(
+            `${API_BASE}/api/stars/galaxy-atlas?max_stars=100000`,
+            { signal: controller.signal }
+          );
+          payload = await atlasResponse.json();
+          if (!atlasResponse.ok) {
+            throw new Error(payload.detail || `Gaia atlas HTTP ${atlasResponse.status}`);
+          }
+        }
+        const maserResponse = await fetch("./milky_way_masers.json", {
+          signal: controller.signal,
+        });
+        const maserPayload = await maserResponse.json();
+        if (!maserResponse.ok) {
+          throw new Error(`Maser catalog HTTP ${maserResponse.status}`);
+        }
+        if (!Array.isArray(payload.stars) || !Array.isArray(maserPayload.stars)) {
+          throw new Error("The Gaia atlas or maser catalog returned an invalid star list.");
+        }
+        galaxyAtlas = payload.stars;
+        maserTracers = maserPayload.stars;
+        const radius = Number(mwRadius.value);
+        const neighborhood = starsWithinRadius(galaxyAtlas, radius);
+        neighborhoodCache.set(radius, neighborhood);
+        localFallbackCache.delete(radius);
+        mwStatus.textContent =
+          `Loaded ${payload.count.toLocaleString()} Gaia DR3 sources from ${payload.data_source}; ` +
+          `${neighborhood.length.toLocaleString()} are within ${radius.toLocaleString()} pc. ` +
+          `${maserTracers.length.toLocaleString()} measured VLBI maser anchors are a separate layer` +
+          `${payload.cached ? " (Gaia sample cached)" : ""}.`;
+        drawMilkyWayMap();
+      } catch (error) {
+        const radius = Number(mwRadius.value);
+        const reason = error.name === "AbortError"
+          ? "The MAST request timed out after 2 minutes."
+          : error.message;
+        localFallbackCache.set(radius, starsWithinRadius(viewer.galaxyData, radius));
+        mwStatus.textContent =
+          `Gaia atlas load failed: ${reason} Showing only the loaded bright-star catalog ` +
+          `(${viewer.galaxyData.length.toLocaleString()} stars); it is not a full-Galaxy sample. Retry to try again.`;
+        drawMilkyWayMap();
+      } finally {
+        clearTimeout(timeout);
+        atlasRequest = null;
+      }
+    })();
+    atlasRequest = request;
+    return request;
+  }
+
+  function closeMilkyWayMap() {
+    if (!mwDialog) return;
+    mwDialog.hidden = true;
+    if (mwReturnFocus) mwReturnFocus.focus();
+  }
+
+  let mwReturnFocus = null;
+  const mwOpenButton = document.getElementById("openMilkyWayMap");
+  if (mwDialog && mwCanvas && mwContext && mwOpenButton) {
+    mwOpenButton.addEventListener("click", () => {
+      mwReturnFocus = document.activeElement;
+      mwDialog.hidden = false;
+      document.getElementById("mw-close").focus();
+      drawMilkyWayMap();
+      loadGalaxyAtlas();
+    });
+    document.getElementById("mw-close").addEventListener("click", closeMilkyWayMap);
+    document.getElementById("mw-load").addEventListener("click", loadGalaxyAtlas);
+    mwRadius.addEventListener("change", () => {
+      drawMilkyWayMap();
+      loadNeighborhood();
+    });
+    mwDialog.addEventListener("click", (event) => {
+      if (event.target === mwDialog) closeMilkyWayMap();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!mwDialog.hidden && event.key === "Escape") closeMilkyWayMap();
+    });
+    window.addEventListener("resize", drawMilkyWayMap);
   }
 
   // Close info panel

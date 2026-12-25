@@ -2,7 +2,13 @@
 ESA Gaia DR3 Archive Service
 Handles on-demand queries to the Gaia TAP+ archive
 """
+import csv
+import gzip
+import io
+from pathlib import Path
 from typing import List, Dict, Optional, Tuple
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from astroquery.gaia import Gaia
 from astropy.coordinates import SkyCoord
 from astropy import units as u
@@ -18,6 +24,14 @@ from config import settings
 
 class GaiaService:
     """Service for querying ESA Gaia Data Release 3"""
+
+    MAST_GAIA_TAP_SYNC_URL = "https://mast.stsci.edu/vo-tap/api/v0.1/gaiadr3/sync"
+    GALAXY_ATLAS_RANDOM_INDEX_LIMIT = 1_650_000
+    GALAXY_ATLAS_SAMPLE_PATH = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "gaia_dr3_atlas_sample.csv.gz"
+    )
     
     def __init__(self):
         """Initialize Gaia service with TAP+ endpoint"""
@@ -164,6 +178,231 @@ class GaiaService:
         except Exception as e:
             logger.error(f"Gaia query failed: {e}")
             raise
+
+    async def query_local_neighborhood_async(
+        self,
+        radius_pc: float = 1000.0,
+        max_stars: int = 100000,
+        magnitude_limit: float = 15.0,
+    ) -> List[Dict]:
+        """Fetch a quality-filtered Gaia sample within a heliocentric radius."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None,
+            partial(
+                self._query_local_neighborhood_sync,
+                radius_pc,
+                max_stars,
+                magnitude_limit,
+            ),
+        )
+
+    def _query_local_neighborhood_sync(
+        self,
+        radius_pc: float,
+        max_stars: int,
+        magnitude_limit: float,
+    ) -> List[Dict]:
+        """Query a quality-filtered random-index sample inside a local volume."""
+        minimum_parallax = 1000.0 / radius_pc
+        # random_index provides archive-wide mixing; scale the fraction with volume
+        # and requested cap so TOP is unlikely to truncate one source-ID sky region.
+        sample_fraction = min(
+            1.0,
+            0.0005 * (max_stars / 100000.0) * (1000.0 / radius_pc) ** 3,
+        )
+        random_index_cutoff = int(1_800_000_000 * sample_fraction)
+        query = f"""
+        SELECT TOP {max_stars}
+            source_id, ra, dec, parallax, parallax_error, pmra, pmdec,
+            phot_g_mean_mag, bp_rp
+        FROM gaiadr3.gaia_source
+        WHERE random_index < {random_index_cutoff}
+          AND parallax >= {minimum_parallax}
+          AND parallax_over_error >= 5
+          AND ruwe < 1.4
+          AND phot_g_mean_mag < {magnitude_limit}
+        """
+
+        try:
+            job = Gaia.launch_job_async(query, dump_to_file=False)
+            table = job.get_results()
+            dataframe = table.to_pandas()
+            dataframe.columns = [str(column).lower() for column in dataframe.columns]
+
+            stars = []
+            for row in dataframe.to_dict(orient="records"):
+                parallax = row["parallax"]
+                if pd.isna(parallax) or parallax <= 0:
+                    continue
+                distance_pc = 1000.0 / float(parallax)
+                x, y, z = self._equatorial_to_cartesian(
+                    float(row["ra"]), float(row["dec"]), distance_pc
+                )
+                bp_rp = row["bp_rp"]
+                bp_rp = float(bp_rp) if pd.notna(bp_rp) else None
+                rgb = self._bp_rp_to_rgb(bp_rp if bp_rp is not None else 0.0)
+                parallax_error = row["parallax_error"]
+
+                stars.append({
+                    "source_id": str(row["source_id"]),
+                    "ra": float(row["ra"]),
+                    "dec": float(row["dec"]),
+                    "x": x,
+                    "y": y,
+                    "z": z,
+                    "parallax": float(parallax),
+                    "parallax_error": (
+                        float(parallax_error)
+                        if pd.notna(parallax_error)
+                        else None
+                    ),
+                    "distance_pc": distance_pc,
+                    "magnitude": float(row["phot_g_mean_mag"]),
+                    "color_bp_rp": bp_rp,
+                    "r": rgb[0],
+                    "g": rgb[1],
+                    "b": rgb[2],
+                    "pm_ra": float(row["pmra"]) if pd.notna(row["pmra"]) else 0.0,
+                    "pm_dec": float(row["pmdec"]) if pd.notna(row["pmdec"]) else 0.0,
+                })
+
+            logger.info(
+                f"Retrieved {len(stars)} quality-filtered Gaia stars within {radius_pc} pc"
+            )
+            return stars
+        except Exception:
+            logger.exception("Gaia local-neighborhood query failed")
+            raise
+
+    async def query_galaxy_atlas_async(
+        self,
+        max_stars: int = 100000,
+    ) -> List[Dict]:
+        """Load the bundled all-sky sample, or fetch it from MAST if absent."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None,
+            partial(self._query_galaxy_atlas_sync, max_stars),
+        )
+
+    def _query_galaxy_atlas_sync(self, max_stars: int) -> List[Dict]:
+        """Query a random-index sample with reliable Gaia parallaxes."""
+        try:
+            if self.GALAXY_ATLAS_SAMPLE_PATH.is_file():
+                with gzip.open(
+                    self.GALAXY_ATLAS_SAMPLE_PATH,
+                    "rt",
+                    encoding="utf-8-sig",
+                    newline="",
+                ) as sample_file:
+                    return self._parse_galaxy_atlas_csv(sample_file.read(), max_stars)
+
+            return self._query_galaxy_atlas_from_mast(max_stars)
+        except Exception:
+            logger.exception("Gaia all-sky atlas query failed")
+            raise
+
+    def _query_galaxy_atlas_from_mast(self, max_stars: int) -> List[Dict]:
+        """Fetch the reproducible atlas sample from the MAST TAP mirror."""
+        query = f"""
+        SELECT TOP {max_stars}
+            source_id, ra, dec, parallax, parallax_error, pmra, pmdec,
+            phot_g_mean_mag, bp_rp, ruwe, radial_velocity, random_index
+        FROM dbo.gaia_source
+        WHERE random_index < {self.GALAXY_ATLAS_RANDOM_INDEX_LIMIT}
+          AND parallax > 0
+          AND parallax_over_error >= 5
+          AND ruwe < 1.4
+          AND phot_g_mean_mag < 17
+        ORDER BY random_index
+        """
+        params = urlencode({
+            "REQUEST": "doQuery",
+            "LANG": "ADQL",
+            "FORMAT": "csv",
+            "QUERY": query,
+        })
+        url = f"{self.MAST_GAIA_TAP_SYNC_URL}?{params}"
+        with urlopen(url, timeout=max(settings.GAIA_TIMEOUT_SECONDS, 90)) as response:
+            csv_text = response.read().decode("utf-8-sig")
+        return self._parse_galaxy_atlas_csv(csv_text, max_stars)
+
+    def _parse_galaxy_atlas_csv(self, csv_text: str, max_stars: int) -> List[Dict]:
+        """Convert the bundled or MAST CSV sample into viewer star records."""
+        reader = csv.DictReader(io.StringIO(csv_text))
+        required_columns = {
+            "source_id", "ra", "dec", "parallax", "parallax_error",
+            "pmra", "pmdec", "phot_g_mean_mag", "bp_rp", "ruwe",
+            "radial_velocity", "random_index",
+        }
+        if not reader.fieldnames or not required_columns.issubset(reader.fieldnames):
+            raise RuntimeError(
+                "MAST TAP returned an invalid Gaia DR3 CSV response; "
+                f"expected columns {sorted(required_columns)}, got {reader.fieldnames}"
+            )
+
+        indexed_stars = []
+        for row_number, row in enumerate(reader, start=1):
+            try:
+                parallax = float(row["parallax"])
+                if parallax <= 0:
+                    continue
+
+                ra = float(row["ra"])
+                dec = float(row["dec"])
+                distance_pc = 1000.0 / parallax
+                x, y, z = self._equatorial_to_cartesian(ra, dec, distance_pc)
+                bp_rp = float(row["bp_rp"]) if row["bp_rp"] else None
+                rgb = self._bp_rp_to_rgb(bp_rp if bp_rp is not None else 0.0)
+                parallax_error = (
+                    float(row["parallax_error"])
+                    if row["parallax_error"]
+                    else None
+                )
+
+                star = {
+                    "source_id": row["source_id"],
+                    "ra": ra,
+                    "dec": dec,
+                    "x": x,
+                    "y": y,
+                    "z": z,
+                    "parallax": parallax,
+                    "parallax_error": parallax_error,
+                    "parallax_snr": (
+                        parallax / parallax_error
+                        if parallax_error and parallax_error > 0
+                        else None
+                    ),
+                    "distance_pc": distance_pc,
+                    "magnitude": float(row["phot_g_mean_mag"]),
+                    "color_bp_rp": bp_rp,
+                    "r": rgb[0],
+                    "g": rgb[1],
+                    "b": rgb[2],
+                    "pm_ra": float(row["pmra"]) if row["pmra"] else 0.0,
+                    "pm_dec": float(row["pmdec"]) if row["pmdec"] else 0.0,
+                    "ruwe": float(row["ruwe"]) if row["ruwe"] else None,
+                    "radial_velocity": (
+                        float(row["radial_velocity"])
+                        if row["radial_velocity"]
+                        else None
+                    ),
+                }
+                indexed_stars.append((int(row["random_index"]), star))
+            except (KeyError, TypeError, ValueError) as row_error:
+                logger.warning(
+                    f"Skipping malformed Gaia atlas row {row_number}: {row_error}"
+                )
+
+        indexed_stars.sort(key=lambda item: item[0])
+        stars = [star for _, star in indexed_stars[:max_stars]]
+        if not stars:
+            raise RuntimeError("The Gaia DR3 atlas sample contained no valid stars.")
+
+        logger.info(f"Loaded {len(stars)} all-sky Gaia DR3 atlas stars")
+        return stars
     
     @retry(
         stop=stop_after_attempt(3),

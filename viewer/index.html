@@ -904,6 +904,77 @@
             .sky-dialog-header h2 { font-size: 18px; }
             #sky-map { min-height: 300px; height: 48vh; }
         }
+
+        #milky-way-map[hidden] { display: none; }
+        #milky-way-map {
+            position: fixed;
+            inset: 0;
+            z-index: 5001;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(1, 4, 12, 0.9);
+            backdrop-filter: blur(12px);
+        }
+        .mw-dialog {
+            width: min(100%, 1200px);
+            max-height: 96vh;
+            overflow-y: auto;
+            box-sizing: border-box;
+            padding: 22px;
+            border: 1px solid rgba(100, 181, 246, 0.35);
+            border-radius: 18px;
+            background: linear-gradient(145deg, rgba(9, 17, 33, 0.98), rgba(4, 8, 18, 0.98));
+            color: #e8f4ff;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+        }
+        .mw-header, .mw-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .mw-header { margin-bottom: 12px; }
+        .mw-header h2 { margin: 0; font-size: 22px; }
+        .mw-controls { flex-wrap: wrap; margin-bottom: 10px; }
+        .mw-control {
+            display: flex;
+            flex: 1 1 180px;
+            flex-direction: column;
+            gap: 5px;
+            color: #a9c5df;
+            font-size: 12px;
+        }
+        .mw-control select, .mw-button {
+            min-height: 38px;
+            padding: 8px 12px;
+            border: 1px solid rgba(100, 181, 246, 0.4);
+            border-radius: 8px;
+            background: rgba(7, 13, 25, 0.95);
+            color: #e8f4ff;
+            font: inherit;
+        }
+        .mw-button { cursor: pointer; background: rgba(31, 54, 82, 0.72); }
+        .mw-button:hover { background: rgba(50, 88, 128, 0.85); }
+        #mw-canvas {
+            display: block;
+            width: 100%;
+            height: min(64vh, 650px);
+            min-height: 380px;
+            border: 1px solid rgba(100, 181, 246, 0.2);
+            border-radius: 12px;
+            background: #020711;
+        }
+        #mw-status { min-height: 20px; margin-top: 9px; color: #9db8d3; font-size: 12px; }
+        .mw-footnote { margin: 6px 0 0; color: #8299b2; font-size: 11px; line-height: 1.55; }
+        .mw-footnote a { color: #8bc8ff; }
+        @media (max-width: 600px) {
+            #milky-way-map { padding: 8px; }
+            .mw-dialog { padding: 14px; max-height: 98vh; }
+            .mw-header h2 { font-size: 18px; }
+            #mw-canvas { min-height: 420px; height: 62vh; }
+        }
     </style>
 </head>
 <body>
@@ -994,7 +1065,32 @@
             </label>
             <canvas id="sky-map" aria-label="Interactive circular map of stars above the local horizon"></canvas>
             <div id="sky-status" role="status" aria-live="polite"></div>
-            <p class="sky-footnote">Set the UTC offset for the observing location; browser location does not determine its time zone. Stars are from the Gaia DR3 bright-star catalog and the chart shows the ideal geometric horizon. Sun and planet positions use a low-precision orbital model. This is not a live telescope feed.</p>
+            <p class="sky-footnote">Set the UTC offset for the observing location; browser location does not determine its time zone. Stars are drawn from the loaded Gaia DR3 sample and the chart shows the ideal geometric horizon. Sun and planet positions use a low-precision orbital model. This is not a live telescope feed.</p>
+        </div>
+    </section>
+
+    <section id="milky-way-map" role="dialog" aria-modal="true" aria-labelledby="mw-title" hidden>
+        <div class="mw-dialog">
+            <header class="mw-header">
+                <div>
+                    <h2 id="mw-title">Milky Way · Gaia Atlas</h2>
+                    <div style="margin-top:4px;color:#91aac4;font-size:12px;">Gaia DR3 distance sample and measured maser anchors, shown separately from the arm model</div>
+                </div>
+                <button id="mw-close" class="mw-button" type="button" aria-label="Close Milky Way map">Close</button>
+            </header>
+            <div class="mw-controls">
+                <label class="mw-control" for="mw-radius">Sun-neighborhood panel radius
+                    <select id="mw-radius">
+                        <option value="500">500 parsecs</option>
+                        <option value="1000" selected>1,000 parsecs</option>
+                        <option value="2000">2,000 parsecs</option>
+                    </select>
+                </label>
+                <button id="mw-load" class="mw-button" type="button">Load / retry Gaia atlas</button>
+            </div>
+            <canvas id="mw-canvas" aria-label="Top-down Milky Way map and measured Gaia stars around the Sun"></canvas>
+            <div id="mw-status" role="status" aria-live="polite">Arm tracks are ready. Load the all-sky Gaia DR3 sample to add measured stars.</div>
+            <p class="mw-footnote">Star points: a random-index Gaia DR3 sample from <a href="https://mast.stsci.edu/vo-tap/api/v0.1/gaiadr3/sync" target="_blank" rel="noopener noreferrer">MAST TAP</a>, capped at 100,000 sources with G &lt; 17, parallax S/N ≥ 5, and RUWE &lt; 1.4. Distances use 1/parallax; the magnitude-limited sample is incomplete and does not densely trace the far side. Magenta diamonds: 199 high-mass star-forming-region VLBI parallax tracers from <a href="https://content.cld.iop.org/journals/0004-637X/885/2/131/revision1/apjab4a11t1_mrt.txt" target="_blank" rel="noopener noreferrer">Reid et al. (2019)</a>, separate from Gaia. Arm curves are a published logarithmic-spiral model, not measured Gaia arm classifications. Model reference: <a href="https://arxiv.org/abs/2308.14021" target="_blank" rel="noopener noreferrer">Denyshchenko et al. (2023)</a>.</p>
         </div>
     </section>
 
@@ -1030,6 +1126,10 @@
                 <button id="openSkyTonight" style="grid-column: span 2;">
                     <span class="btn-icon">🌙</span>
                     <span class="btn-text">Sky Tonight</span>
+                </button>
+                <button id="openMilkyWayMap" style="grid-column: span 2;">
+                    <span class="btn-icon">🌌</span>
+                    <span class="btn-text">Milky Way Atlas</span>
                 </button>
             </div>
 
@@ -1115,7 +1215,7 @@
             <div class="info-panel" id="hoverInfo">
                 <div class="panel-title">📊 TELEMETRY</div>
                 <div class="info-row">
-                    <span class="info-label">Stars Loaded</span>
+                    <span class="info-label">Gaia Stars In 3D</span>
                     <span class="info-value" id="galaxyCount">—</span>
                 </div>
                 <div class="info-row">

@@ -1,0 +1,1798 @@
+{
+  "source": "Reid et al. (2019), ApJ 885, 131, Table 1",
+  "source_url": "https://content.cld.iop.org/journals/0004-637X/885/2/131/revision1/apjab4a11t1_mrt.txt",
+  "count": 199,
+  "stars": [
+    {
+      "name": "G305.20+00.01",
+      "alias": "",
+      "ra": 197.82038,
+      "dec": -62.76528,
+      "parallax_mas": 0.25,
+      "parallax_error_mas": 0.05,
+      "arm": "CtN"
+    },
+    {
+      "name": "G339.88-01.25",
+      "alias": "",
+      "ra": 253.01949,
+      "dec": -46.14289,
+      "parallax_mas": 0.48,
+      "parallax_error_mas": 0.08,
+      "arm": "CtN"
+    },
+    {
+      "name": "G348.70-01.04",
+      "alias": "",
+      "ra": 260.016817,
+      "dec": -38.975256,
+      "parallax_mas": 0.296,
+      "parallax_error_mas": 0.026,
+      "arm": "CtN"
+    },
+    {
+      "name": "G351.44+00.65",
+      "alias": "NGC6334",
+      "ra": 260.227504,
+      "dec": -35.752394,
+      "parallax_mas": 0.752,
+      "parallax_error_mas": 0.069,
+      "arm": "CrN"
+    },
+    {
+      "name": "G359.13+00.03",
+      "alias": "",
+      "ra": 265.856712,
+      "dec": -29.654875,
+      "parallax_mas": 0.165,
+      "parallax_error_mas": 0.031,
+      "arm": "GC"
+    },
+    {
+      "name": "G359.61-00.24",
+      "alias": "",
+      "ra": 266.41279,
+      "dec": -29.39174,
+      "parallax_mas": 0.375,
+      "parallax_error_mas": 0.021,
+      "arm": "CtN"
+    },
+    {
+      "name": "G359.93-00.14",
+      "alias": "",
+      "ra": 266.507993,
+      "dec": -29.066298,
+      "parallax_mas": 0.181,
+      "parallax_error_mas": 0.029,
+      "arm": "GC"
+    },
+    {
+      "name": "G000.31-00.20",
+      "alias": "",
+      "ra": 266.787955,
+      "dec": -28.771188,
+      "parallax_mas": 0.342,
+      "parallax_error_mas": 0.042,
+      "arm": "ScN"
+    },
+    {
+      "name": "G000.37+00.03",
+      "alias": "",
+      "ra": 266.589172,
+      "dec": -28.594395,
+      "parallax_mas": 0.125,
+      "parallax_error_mas": 0.047,
+      "arm": "3kF"
+    },
+    {
+      "name": "G000.67-00.03",
+      "alias": "SgrB2",
+      "ra": 266.833333,
+      "dec": -28.377778,
+      "parallax_mas": 0.129,
+      "parallax_error_mas": 0.012,
+      "arm": "GC"
+    },
+    {
+      "name": "G001.00-00.23",
+      "alias": "",
+      "ra": 267.230352,
+      "dec": -28.196733,
+      "parallax_mas": 0.09,
+      "parallax_error_mas": 0.057,
+      "arm": "???"
+    },
+    {
+      "name": "G001.14-00.12",
+      "alias": "",
+      "ra": 267.202254,
+      "dec": -28.019819,
+      "parallax_mas": 0.194,
+      "parallax_error_mas": 0.161,
+      "arm": "Nor"
+    },
+    {
+      "name": "G002.70+00.04",
+      "alias": "",
+      "ra": 267.941569,
+      "dec": -26.599186,
+      "parallax_mas": 0.101,
+      "parallax_error_mas": 0.105,
+      "arm": "???"
+    },
+    {
+      "name": "G005.88-00.39",
+      "alias": "",
+      "ra": 270.126167,
+      "dec": -24.067938,
+      "parallax_mas": 0.334,
+      "parallax_error_mas": 0.02,
+      "arm": "ScN"
+    },
+    {
+      "name": "G006.79-00.25",
+      "alias": "",
+      "ra": 270.490635,
+      "dec": -23.209512,
+      "parallax_mas": 0.288,
+      "parallax_error_mas": 0.021,
+      "arm": "Nor"
+    },
+    {
+      "name": "G007.47+00.05",
+      "alias": "",
+      "ra": 270.554926,
+      "dec": -22.466384,
+      "parallax_mas": 0.049,
+      "parallax_error_mas": 0.006,
+      "arm": "OSC"
+    },
+    {
+      "name": "G008.34-01.00",
+      "alias": "VXSgr",
+      "ra": 272.016879,
+      "dec": -22.224046,
+      "parallax_mas": 0.64,
+      "parallax_error_mas": 0.04,
+      "arm": "SgN"
+    },
+    {
+      "name": "G009.21-00.20",
+      "alias": "",
+      "ra": 271.720175,
+      "dec": -21.074411,
+      "parallax_mas": 0.303,
+      "parallax_error_mas": 0.096,
+      "arm": "ScN"
+    },
+    {
+      "name": "G009.62+00.19",
+      "alias": "",
+      "ra": 271.561083,
+      "dec": -20.525472,
+      "parallax_mas": 0.194,
+      "parallax_error_mas": 0.023,
+      "arm": "3kN"
+    },
+    {
+      "name": "G010.32-00.15",
+      "alias": "",
+      "ra": 272.256062,
+      "dec": -20.085515,
+      "parallax_mas": 0.343,
+      "parallax_error_mas": 0.035,
+      "arm": "ScN"
+    },
+    {
+      "name": "G010.47+00.02",
+      "alias": "",
+      "ra": 272.159288,
+      "dec": -19.863962,
+      "parallax_mas": 0.117,
+      "parallax_error_mas": 0.008,
+      "arm": "Con"
+    },
+    {
+      "name": "G010.62-00.33",
+      "alias": "",
+      "ra": 272.574937,
+      "dec": -19.901291,
+      "parallax_mas": 0.362,
+      "parallax_error_mas": 0.076,
+      "arm": "3kN"
+    },
+    {
+      "name": "G010.62-00.38",
+      "alias": "",
+      "ra": 272.619012,
+      "dec": -19.930205,
+      "parallax_mas": 0.202,
+      "parallax_error_mas": 0.019,
+      "arm": "3kN"
+    },
+    {
+      "name": "G011.10-00.11",
+      "alias": "",
+      "ra": 272.617696,
+      "dec": -19.37506,
+      "parallax_mas": 0.246,
+      "parallax_error_mas": 0.014,
+      "arm": "ScN"
+    },
+    {
+      "name": "G011.49-01.48",
+      "alias": "",
+      "ra": 274.09222,
+      "dec": -19.690894,
+      "parallax_mas": 0.8,
+      "parallax_error_mas": 0.033,
+      "arm": "SgN"
+    },
+    {
+      "name": "G011.91-00.61",
+      "alias": "",
+      "ra": 273.492169,
+      "dec": -18.905633,
+      "parallax_mas": 0.297,
+      "parallax_error_mas": 0.05,
+      "arm": "ScN"
+    },
+    {
+      "name": "G012.02-00.03",
+      "alias": "",
+      "ra": 273.007667,
+      "dec": -18.532167,
+      "parallax_mas": 0.106,
+      "parallax_error_mas": 0.008,
+      "arm": "3kN"
+    },
+    {
+      "name": "G012.68-00.18",
+      "alias": "W33B",
+      "ra": 273.478107,
+      "dec": -18.029608,
+      "parallax_mas": 0.416,
+      "parallax_error_mas": 0.028,
+      "arm": "ScN"
+    },
+    {
+      "name": "G012.81-00.19",
+      "alias": "W33M",
+      "ra": 273.558583,
+      "dec": -17.919806,
+      "parallax_mas": 0.343,
+      "parallax_error_mas": 0.037,
+      "arm": "ScN"
+    },
+    {
+      "name": "G012.88+00.48",
+      "alias": "",
+      "ra": 272.964354,
+      "dec": -17.524837,
+      "parallax_mas": 0.404,
+      "parallax_error_mas": 0.044,
+      "arm": "ScN"
+    },
+    {
+      "name": "G012.90-00.24",
+      "alias": "W33A",
+      "ra": 273.643486,
+      "dec": -17.864414,
+      "parallax_mas": 0.408,
+      "parallax_error_mas": 0.025,
+      "arm": "ScN"
+    },
+    {
+      "name": "G012.90-00.26",
+      "alias": "W33A",
+      "ra": 273.664881,
+      "dec": -17.866773,
+      "parallax_mas": 0.396,
+      "parallax_error_mas": 0.032,
+      "arm": "ScN"
+    },
+    {
+      "name": "G013.71-00.08",
+      "alias": "",
+      "ra": 273.904089,
+      "dec": -17.075586,
+      "parallax_mas": 0.264,
+      "parallax_error_mas": 0.014,
+      "arm": "Nor"
+    },
+    {
+      "name": "G013.87+00.28",
+      "alias": "",
+      "ra": 273.649315,
+      "dec": -16.759964,
+      "parallax_mas": 0.254,
+      "parallax_error_mas": 0.024,
+      "arm": "ScN"
+    },
+    {
+      "name": "G014.33-00.64",
+      "alias": "",
+      "ra": 274.72781,
+      "dec": -16.797296,
+      "parallax_mas": 0.893,
+      "parallax_error_mas": 0.101,
+      "arm": "SgN"
+    },
+    {
+      "name": "G014.63-00.57",
+      "alias": "",
+      "ra": 274.814753,
+      "dec": -16.496052,
+      "parallax_mas": 0.546,
+      "parallax_error_mas": 0.022,
+      "arm": "SgN"
+    },
+    {
+      "name": "G015.03-00.67",
+      "alias": "",
+      "ra": 275.10338,
+      "dec": -16.193143,
+      "parallax_mas": 0.499,
+      "parallax_error_mas": 0.026,
+      "arm": "SgN"
+    },
+    {
+      "name": "G015.66-00.49",
+      "alias": "",
+      "ra": 275.248946,
+      "dec": -15.552722,
+      "parallax_mas": 0.22,
+      "parallax_error_mas": 0.029,
+      "arm": "3kN"
+    },
+    {
+      "name": "G016.58-00.05",
+      "alias": "",
+      "ra": 275.28785,
+      "dec": -14.530154,
+      "parallax_mas": 0.279,
+      "parallax_error_mas": 0.023,
+      "arm": "ScN"
+    },
+    {
+      "name": "G016.86-02.15",
+      "alias": "",
+      "ra": 277.351702,
+      "dec": -15.267817,
+      "parallax_mas": 0.426,
+      "parallax_error_mas": 0.092,
+      "arm": "SgN"
+    },
+    {
+      "name": "G017.02-02.40",
+      "alias": "",
+      "ra": 277.651221,
+      "dec": -15.241218,
+      "parallax_mas": 0.531,
+      "parallax_error_mas": 0.108,
+      "arm": "SgN"
+    },
+    {
+      "name": "G017.55-00.12",
+      "alias": "IRC-10414",
+      "ra": 275.824618,
+      "dec": -13.713096,
+      "parallax_mas": 0.497,
+      "parallax_error_mas": 0.038,
+      "arm": "SgN"
+    },
+    {
+      "name": "G017.63+00.15",
+      "alias": "",
+      "ra": 275.609925,
+      "dec": -13.50332,
+      "parallax_mas": 0.669,
+      "parallax_error_mas": 0.019,
+      "arm": "SgN"
+    },
+    {
+      "name": "G018.34+01.76",
+      "alias": "",
+      "ra": 274.492189,
+      "dec": -12.123581,
+      "parallax_mas": 0.5,
+      "parallax_error_mas": 0.019,
+      "arm": "SgN"
+    },
+    {
+      "name": "G018.87+00.05",
+      "alias": "",
+      "ra": 276.297304,
+      "dec": -12.460152,
+      "parallax_mas": 0.297,
+      "parallax_error_mas": 0.049,
+      "arm": "ScN"
+    },
+    {
+      "name": "G019.00-00.02",
+      "alias": "",
+      "ra": 276.436574,
+      "dec": -12.379413,
+      "parallax_mas": 0.247,
+      "parallax_error_mas": 0.063,
+      "arm": "Nor"
+    },
+    {
+      "name": "G019.36-00.03",
+      "alias": "",
+      "ra": 276.607415,
+      "dec": -12.064796,
+      "parallax_mas": 0.352,
+      "parallax_error_mas": 0.069,
+      "arm": "ScN"
+    },
+    {
+      "name": "G019.49+00.11",
+      "alias": "",
+      "ra": 276.538205,
+      "dec": -11.880932,
+      "parallax_mas": 0.326,
+      "parallax_error_mas": 0.1,
+      "arm": "???"
+    },
+    {
+      "name": "G022.35+00.06",
+      "alias": "",
+      "ra": 277.933833,
+      "dec": -9.370093,
+      "parallax_mas": 0.231,
+      "parallax_error_mas": 0.108,
+      "arm": "Nor"
+    },
+    {
+      "name": "G023.00-00.41",
+      "alias": "",
+      "ra": 278.667833,
+      "dec": -9.010656,
+      "parallax_mas": 0.205,
+      "parallax_error_mas": 0.015,
+      "arm": "Nor"
+    },
+    {
+      "name": "G023.20-00.37",
+      "alias": "",
+      "ra": 278.729914,
+      "dec": -8.820891,
+      "parallax_mas": 0.239,
+      "parallax_error_mas": 0.034,
+      "arm": "Nor"
+    },
+    {
+      "name": "G023.25-00.24",
+      "alias": "",
+      "ra": 278.630165,
+      "dec": -8.713141,
+      "parallax_mas": 0.169,
+      "parallax_error_mas": 0.051,
+      "arm": "ScN"
+    },
+    {
+      "name": "G023.38+00.18",
+      "alias": "",
+      "ra": 278.309683,
+      "dec": -8.399306,
+      "parallax_mas": 0.208,
+      "parallax_error_mas": 0.025,
+      "arm": "Nor"
+    },
+    {
+      "name": "G023.43-00.18",
+      "alias": "",
+      "ra": 278.663279,
+      "dec": -8.523724,
+      "parallax_mas": 0.17,
+      "parallax_error_mas": 0.032,
+      "arm": "Nor"
+    },
+    {
+      "name": "G023.65-00.12",
+      "alias": "",
+      "ra": 278.714854,
+      "dec": -8.305918,
+      "parallax_mas": 0.313,
+      "parallax_error_mas": 0.039,
+      "arm": "ScN"
+    },
+    {
+      "name": "G023.70-00.19",
+      "alias": "",
+      "ra": 278.801504,
+      "dec": -8.294314,
+      "parallax_mas": 0.161,
+      "parallax_error_mas": 0.024,
+      "arm": "Nor"
+    },
+    {
+      "name": "G024.63-00.32",
+      "alias": "",
+      "ra": 279.344621,
+      "dec": -7.528359,
+      "parallax_mas": 0.242,
+      "parallax_error_mas": 0.045,
+      "arm": "ScN"
+    },
+    {
+      "name": "G024.78+00.08",
+      "alias": "",
+      "ra": 279.052339,
+      "dec": -7.203011,
+      "parallax_mas": 0.15,
+      "parallax_error_mas": 0.016,
+      "arm": "Nor"
+    },
+    {
+      "name": "G024.85+00.08",
+      "alias": "",
+      "ra": 279.076611,
+      "dec": -7.147454,
+      "parallax_mas": 0.176,
+      "parallax_error_mas": 0.016,
+      "arm": "Nor"
+    },
+    {
+      "name": "G025.70+00.04",
+      "alias": "",
+      "ra": 279.513104,
+      "dec": -6.404219,
+      "parallax_mas": 0.098,
+      "parallax_error_mas": 0.029,
+      "arm": "ScF"
+    },
+    {
+      "name": "G027.36-00.16",
+      "alias": "",
+      "ra": 280.462738,
+      "dec": -5.028734,
+      "parallax_mas": 0.125,
+      "parallax_error_mas": 0.042,
+      "arm": "ScF"
+    },
+    {
+      "name": "G028.14-00.00",
+      "alias": "",
+      "ra": 280.677457,
+      "dec": -4.259758,
+      "parallax_mas": 0.158,
+      "parallax_error_mas": 0.023,
+      "arm": "ScF"
+    },
+    {
+      "name": "G028.30-00.38",
+      "alias": "",
+      "ra": 281.091527,
+      "dec": -4.294418,
+      "parallax_mas": 0.221,
+      "parallax_error_mas": 0.022,
+      "arm": "ScN"
+    },
+    {
+      "name": "G028.39+00.08",
+      "alias": "",
+      "ra": 280.716592,
+      "dec": -3.998471,
+      "parallax_mas": 0.231,
+      "parallax_error_mas": 0.015,
+      "arm": "ScN"
+    },
+    {
+      "name": "G028.83-00.25",
+      "alias": "",
+      "ra": 281.21286,
+      "dec": -3.763438,
+      "parallax_mas": 0.2,
+      "parallax_error_mas": 0.04,
+      "arm": "ScN"
+    },
+    {
+      "name": "G028.86+00.06",
+      "alias": "",
+      "ra": 280.942597,
+      "dec": -3.591624,
+      "parallax_mas": 0.201,
+      "parallax_error_mas": 0.019,
+      "arm": "ScF"
+    },
+    {
+      "name": "G029.86-00.04",
+      "alias": "W43S",
+      "ra": 281.498212,
+      "dec": -2.751828,
+      "parallax_mas": 0.221,
+      "parallax_error_mas": 0.03,
+      "arm": "ScF"
+    },
+    {
+      "name": "G029.95-00.01",
+      "alias": "W43S",
+      "ra": 281.515584,
+      "dec": -2.656202,
+      "parallax_mas": 0.207,
+      "parallax_error_mas": 0.019,
+      "arm": "ScF"
+    },
+    {
+      "name": "G029.98+00.10",
+      "alias": "",
+      "ra": 281.416509,
+      "dec": -2.575717,
+      "parallax_mas": 0.156,
+      "parallax_error_mas": 0.01,
+      "arm": "ScF"
+    },
+    {
+      "name": "G030.19-00.16",
+      "alias": "",
+      "ra": 281.762791,
+      "dec": -2.510074,
+      "parallax_mas": 0.212,
+      "parallax_error_mas": 0.01,
+      "arm": "ScN"
+    },
+    {
+      "name": "G030.22-00.18",
+      "alias": "",
+      "ra": 281.784575,
+      "dec": -2.491481,
+      "parallax_mas": 0.284,
+      "parallax_error_mas": 0.032,
+      "arm": "ScN"
+    },
+    {
+      "name": "G030.41-00.23",
+      "alias": "",
+      "ra": 281.919829,
+      "dec": -2.341919,
+      "parallax_mas": 0.253,
+      "parallax_error_mas": 0.021,
+      "arm": "ScN"
+    },
+    {
+      "name": "G030.70-00.06",
+      "alias": "",
+      "ra": 281.903326,
+      "dec": -2.015095,
+      "parallax_mas": 0.153,
+      "parallax_error_mas": 0.02,
+      "arm": "ScF"
+    },
+    {
+      "name": "G030.74-00.04",
+      "alias": "",
+      "ra": 281.91552,
+      "dec": -1.956937,
+      "parallax_mas": 0.326,
+      "parallax_error_mas": 0.055,
+      "arm": "ScN"
+    },
+    {
+      "name": "G030.78+00.20",
+      "alias": "",
+      "ra": 281.70036,
+      "dec": -1.814985,
+      "parallax_mas": 0.14,
+      "parallax_error_mas": 0.032,
+      "arm": "ScN"
+    },
+    {
+      "name": "G030.81-00.05",
+      "alias": "",
+      "ra": 281.94573,
+      "dec": -1.907338,
+      "parallax_mas": 0.321,
+      "parallax_error_mas": 0.037,
+      "arm": "ScF"
+    },
+    {
+      "name": "G030.97-00.14",
+      "alias": "",
+      "ra": 282.091847,
+      "dec": -1.808542,
+      "parallax_mas": 0.294,
+      "parallax_error_mas": 0.022,
+      "arm": "ScN"
+    },
+    {
+      "name": "G031.24-00.11",
+      "alias": "",
+      "ra": 282.187837,
+      "dec": -1.553667,
+      "parallax_mas": 0.076,
+      "parallax_error_mas": 0.014,
+      "arm": "Per"
+    },
+    {
+      "name": "G031.28+00.06",
+      "alias": "W43M",
+      "ra": 282.051567,
+      "dec": -1.441327,
+      "parallax_mas": 0.21,
+      "parallax_error_mas": 0.029,
+      "arm": "ScN"
+    },
+    {
+      "name": "G031.41+00.30",
+      "alias": "",
+      "ra": 281.89296,
+      "dec": -1.212961,
+      "parallax_mas": 0.267,
+      "parallax_error_mas": 0.029,
+      "arm": "ScN"
+    },
+    {
+      "name": "G031.58+00.07",
+      "alias": "W43M",
+      "ra": 282.173642,
+      "dec": -1.166604,
+      "parallax_mas": 0.183,
+      "parallax_error_mas": 0.032,
+      "arm": "ScF"
+    },
+    {
+      "name": "G032.04+00.05",
+      "alias": "",
+      "ra": 282.402398,
+      "dec": -0.76265,
+      "parallax_mas": 0.198,
+      "parallax_error_mas": 0.015,
+      "arm": "ScN"
+    },
+    {
+      "name": "G032.74-00.07",
+      "alias": "",
+      "ra": 282.841093,
+      "dec": -0.201728,
+      "parallax_mas": 0.126,
+      "parallax_error_mas": 0.016,
+      "arm": "SgF"
+    },
+    {
+      "name": "G032.79+00.19",
+      "alias": "",
+      "ra": 282.628054,
+      "dec": -0.033133,
+      "parallax_mas": 0.103,
+      "parallax_error_mas": 0.031,
+      "arm": "Per"
+    },
+    {
+      "name": "G033.09-00.07",
+      "alias": "",
+      "ra": 282.997535,
+      "dec": 0.109517,
+      "parallax_mas": 0.134,
+      "parallax_error_mas": 0.016,
+      "arm": "ScF"
+    },
+    {
+      "name": "G033.39+00.00",
+      "alias": "",
+      "ra": 283.061005,
+      "dec": 0.415104,
+      "parallax_mas": 0.113,
+      "parallax_error_mas": 0.029,
+      "arm": "ScF"
+    },
+    {
+      "name": "G033.64-00.22",
+      "alias": "",
+      "ra": 283.385679,
+      "dec": 0.527528,
+      "parallax_mas": 0.131,
+      "parallax_error_mas": 0.02,
+      "arm": "SgF"
+    },
+    {
+      "name": "G034.41+00.23",
+      "alias": "",
+      "ra": 283.325133,
+      "dec": 1.42375,
+      "parallax_mas": 0.34,
+      "parallax_error_mas": 0.011,
+      "arm": "SgN"
+    },
+    {
+      "name": "G034.79-01.38",
+      "alias": "",
+      "ra": 284.941599,
+      "dec": 1.02193,
+      "parallax_mas": 0.381,
+      "parallax_error_mas": 0.02,
+      "arm": "SgN"
+    },
+    {
+      "name": "G035.02+00.34",
+      "alias": "",
+      "ra": 283.50274,
+      "dec": 2.022005,
+      "parallax_mas": 0.43,
+      "parallax_error_mas": 0.04,
+      "arm": "SgN"
+    },
+    {
+      "name": "G035.19-00.74",
+      "alias": "",
+      "ra": 284.554382,
+      "dec": 1.676576,
+      "parallax_mas": 0.456,
+      "parallax_error_mas": 0.045,
+      "arm": "SgN"
+    },
+    {
+      "name": "G035.20-01.73",
+      "alias": "",
+      "ra": 285.439758,
+      "dec": 1.225747,
+      "parallax_mas": 0.412,
+      "parallax_error_mas": 0.014,
+      "arm": "SgN"
+    },
+    {
+      "name": "G035.79-00.17",
+      "alias": "",
+      "ra": 284.320377,
+      "dec": 2.466113,
+      "parallax_mas": 0.113,
+      "parallax_error_mas": 0.013,
+      "arm": "SgF"
+    },
+    {
+      "name": "G036.11+00.55",
+      "alias": "",
+      "ra": 283.81997,
+      "dec": 3.084831,
+      "parallax_mas": 0.246,
+      "parallax_error_mas": 0.056,
+      "arm": "AqS"
+    },
+    {
+      "name": "G037.42+01.51",
+      "alias": "",
+      "ra": 283.559784,
+      "dec": 4.694346,
+      "parallax_mas": 0.532,
+      "parallax_error_mas": 0.021,
+      "arm": "SgN"
+    },
+    {
+      "name": "G037.47-00.10",
+      "alias": "",
+      "ra": 285.029763,
+      "dec": 3.998049,
+      "parallax_mas": 0.088,
+      "parallax_error_mas": 0.03,
+      "arm": "SgF"
+    },
+    {
+      "name": "G038.03-00.30",
+      "alias": "",
+      "ra": 285.460282,
+      "dec": 4.40525,
+      "parallax_mas": 0.095,
+      "parallax_error_mas": 0.022,
+      "arm": "SgF"
+    },
+    {
+      "name": "G038.11-00.22",
+      "alias": "",
+      "ra": 285.433964,
+      "dec": 4.510389,
+      "parallax_mas": 0.242,
+      "parallax_error_mas": 0.035,
+      "arm": "AqS"
+    },
+    {
+      "name": "G040.28-00.21",
+      "alias": "",
+      "ra": 286.421727,
+      "dec": 6.436861,
+      "parallax_mas": 0.297,
+      "parallax_error_mas": 0.019,
+      "arm": "AqS"
+    },
+    {
+      "name": "G040.42+00.70",
+      "alias": "",
+      "ra": 285.66508,
+      "dec": 6.985848,
+      "parallax_mas": 0.078,
+      "parallax_error_mas": 0.013,
+      "arm": "Per"
+    },
+    {
+      "name": "G040.62-00.13",
+      "alias": "",
+      "ra": 286.506787,
+      "dec": 6.776706,
+      "parallax_mas": 0.08,
+      "parallax_error_mas": 0.021,
+      "arm": "Per"
+    },
+    {
+      "name": "G041.15-00.20",
+      "alias": "",
+      "ra": 286.809865,
+      "dec": 7.221674,
+      "parallax_mas": 0.125,
+      "parallax_error_mas": 0.018,
+      "arm": "SgF"
+    },
+    {
+      "name": "G041.22-00.19",
+      "alias": "",
+      "ra": 286.839072,
+      "dec": 7.285588,
+      "parallax_mas": 0.113,
+      "parallax_error_mas": 0.022,
+      "arm": "SgF"
+    },
+    {
+      "name": "G042.03+00.19",
+      "alias": "",
+      "ra": 286.867431,
+      "dec": 8.181509,
+      "parallax_mas": 0.071,
+      "parallax_error_mas": 0.012,
+      "arm": "Per"
+    },
+    {
+      "name": "G043.03-00.45",
+      "alias": "",
+      "ra": 287.912425,
+      "dec": 8.775185,
+      "parallax_mas": 0.13,
+      "parallax_error_mas": 0.019,
+      "arm": "SgF"
+    },
+    {
+      "name": "G043.16+00.01",
+      "alias": "W49N",
+      "ra": 287.555875,
+      "dec": 9.103556,
+      "parallax_mas": 0.09,
+      "parallax_error_mas": 0.007,
+      "arm": "Per"
+    },
+    {
+      "name": "G043.79-00.12",
+      "alias": "OH43.8-0.1",
+      "ra": 287.974945,
+      "dec": 9.597313,
+      "parallax_mas": 0.166,
+      "parallax_error_mas": 0.01,
+      "arm": "SgF"
+    },
+    {
+      "name": "G043.89-00.78",
+      "alias": "",
+      "ra": 288.609961,
+      "dec": 9.376824,
+      "parallax_mas": 0.134,
+      "parallax_error_mas": 0.013,
+      "arm": "SgF"
+    },
+    {
+      "name": "G045.07+00.13",
+      "alias": "",
+      "ra": 288.341845,
+      "dec": 10.848149,
+      "parallax_mas": 0.129,
+      "parallax_error_mas": 0.007,
+      "arm": "SgF"
+    },
+    {
+      "name": "G045.45+00.06",
+      "alias": "",
+      "ra": 288.588608,
+      "dec": 11.154409,
+      "parallax_mas": 0.119,
+      "parallax_error_mas": 0.017,
+      "arm": "SgF"
+    },
+    {
+      "name": "G045.49+00.12",
+      "alias": "",
+      "ra": 288.547314,
+      "dec": 11.218436,
+      "parallax_mas": 0.144,
+      "parallax_error_mas": 0.024,
+      "arm": "SgF"
+    },
+    {
+      "name": "G045.80-00.35",
+      "alias": "",
+      "ra": 289.129498,
+      "dec": 11.269996,
+      "parallax_mas": 0.137,
+      "parallax_error_mas": 0.023,
+      "arm": "SgF"
+    },
+    {
+      "name": "G048.60+00.02",
+      "alias": "",
+      "ra": 290.1299,
+      "dec": 13.923669,
+      "parallax_mas": 0.093,
+      "parallax_error_mas": 0.005,
+      "arm": "Per"
+    },
+    {
+      "name": "G048.99-00.29",
+      "alias": "",
+      "ra": 290.608895,
+      "dec": 14.11087,
+      "parallax_mas": 0.178,
+      "parallax_error_mas": 0.017,
+      "arm": "SgF"
+    },
+    {
+      "name": "G049.04-01.07",
+      "alias": "",
+      "ra": 291.34271,
+      "dec": 13.788757,
+      "parallax_mas": 0.164,
+      "parallax_error_mas": 0.022,
+      "arm": "SgN"
+    },
+    {
+      "name": "G049.19-00.33",
+      "alias": "",
+      "ra": 290.74071,
+      "dec": 14.26944,
+      "parallax_mas": 0.197,
+      "parallax_error_mas": 0.008,
+      "arm": "SgF"
+    },
+    {
+      "name": "G049.26+00.31",
+      "alias": "",
+      "ra": 290.186905,
+      "dec": 14.640796,
+      "parallax_mas": 0.113,
+      "parallax_error_mas": 0.016,
+      "arm": "Per"
+    },
+    {
+      "name": "G049.34+00.41",
+      "alias": "",
+      "ra": 290.135197,
+      "dec": 14.762608,
+      "parallax_mas": 0.241,
+      "parallax_error_mas": 0.031,
+      "arm": "SgF"
+    },
+    {
+      "name": "G049.41+00.32",
+      "alias": "",
+      "ra": 290.246707,
+      "dec": 14.780448,
+      "parallax_mas": 0.132,
+      "parallax_error_mas": 0.031,
+      "arm": "Per"
+    },
+    {
+      "name": "G049.48-00.36",
+      "alias": "W51IRS2",
+      "ra": 290.915933,
+      "dec": 14.518042,
+      "parallax_mas": 0.195,
+      "parallax_error_mas": 0.071,
+      "arm": "SgN"
+    },
+    {
+      "name": "G049.48-00.38",
+      "alias": "W51M",
+      "ra": 290.932792,
+      "dec": 14.508194,
+      "parallax_mas": 0.185,
+      "parallax_error_mas": 0.01,
+      "arm": "SgN"
+    },
+    {
+      "name": "G049.59-00.24",
+      "alias": "",
+      "ra": 290.860862,
+      "dec": 14.671376,
+      "parallax_mas": 0.218,
+      "parallax_error_mas": 0.009,
+      "arm": "SgF"
+    },
+    {
+      "name": "G052.10+01.04",
+      "alias": "",
+      "ra": 290.905505,
+      "dec": 17.486232,
+      "parallax_mas": 0.165,
+      "parallax_error_mas": 0.013,
+      "arm": "SgF"
+    },
+    {
+      "name": "G054.10-00.08",
+      "alias": "",
+      "ra": 292.953324,
+      "dec": 18.71586,
+      "parallax_mas": 0.231,
+      "parallax_error_mas": 0.031,
+      "arm": "LoS"
+    },
+    {
+      "name": "G058.77+00.64",
+      "alias": "",
+      "ra": 294.704695,
+      "dec": 23.144501,
+      "parallax_mas": 0.299,
+      "parallax_error_mas": 0.04,
+      "arm": "LoS"
+    },
+    {
+      "name": "G059.47-00.18",
+      "alias": "",
+      "ra": 295.868127,
+      "dec": 23.345145,
+      "parallax_mas": 0.535,
+      "parallax_error_mas": 0.024,
+      "arm": "LoS"
+    },
+    {
+      "name": "G059.78+00.06",
+      "alias": "",
+      "ra": 295.79686,
+      "dec": 23.734242,
+      "parallax_mas": 0.463,
+      "parallax_error_mas": 0.02,
+      "arm": "LoS"
+    },
+    {
+      "name": "G059.83+00.67",
+      "alias": "",
+      "ra": 295.247058,
+      "dec": 24.078938,
+      "parallax_mas": 0.242,
+      "parallax_error_mas": 0.014,
+      "arm": "LoS"
+    },
+    {
+      "name": "G060.57-00.18",
+      "alias": "",
+      "ra": 296.468729,
+      "dec": 24.295344,
+      "parallax_mas": 0.121,
+      "parallax_error_mas": 0.015,
+      "arm": "Per"
+    },
+    {
+      "name": "G069.54-00.97",
+      "alias": "ON1",
+      "ra": 302.537792,
+      "dec": 31.526653,
+      "parallax_mas": 0.406,
+      "parallax_error_mas": 0.013,
+      "arm": "Loc"
+    },
+    {
+      "name": "G070.18+01.74",
+      "alias": "",
+      "ra": 300.227031,
+      "dec": 33.524507,
+      "parallax_mas": 0.156,
+      "parallax_error_mas": 0.016,
+      "arm": "Per"
+    },
+    {
+      "name": "G071.31+00.82",
+      "alias": "IRAS20056+335",
+      "ra": 301.880247,
+      "dec": 33.994859,
+      "parallax_mas": 0.213,
+      "parallax_error_mas": 0.028,
+      "arm": "Loc"
+    },
+    {
+      "name": "G071.52-00.38",
+      "alias": "",
+      "ra": 303.241226,
+      "dec": 33.507523,
+      "parallax_mas": 0.277,
+      "parallax_error_mas": 0.026,
+      "arm": "Loc"
+    },
+    {
+      "name": "G073.65+00.19",
+      "alias": "",
+      "ra": 304.091383,
+      "dec": 35.601693,
+      "parallax_mas": 0.075,
+      "parallax_error_mas": 0.02,
+      "arm": "Out"
+    },
+    {
+      "name": "G074.03-01.71",
+      "alias": "IRAS20231+344",
+      "ra": 306.279605,
+      "dec": 34.832665,
+      "parallax_mas": 0.629,
+      "parallax_error_mas": 0.017,
+      "arm": "Loc"
+    },
+    {
+      "name": "G074.56+00.84",
+      "alias": "IRAS20143+363",
+      "ra": 304.055674,
+      "dec": 36.726089,
+      "parallax_mas": 0.367,
+      "parallax_error_mas": 0.083,
+      "arm": "Loc"
+    },
+    {
+      "name": "G075.29+01.32",
+      "alias": "",
+      "ra": 304.066717,
+      "dec": 37.596058,
+      "parallax_mas": 0.108,
+      "parallax_error_mas": 0.01,
+      "arm": "Out"
+    },
+    {
+      "name": "G075.76+00.33",
+      "alias": "",
+      "ra": 305.421192,
+      "dec": 37.4248,
+      "parallax_mas": 0.285,
+      "parallax_error_mas": 0.022,
+      "arm": "Loc"
+    },
+    {
+      "name": "G075.78+00.34",
+      "alias": "ON2N",
+      "ra": 305.433383,
+      "dec": 37.443744,
+      "parallax_mas": 0.261,
+      "parallax_error_mas": 0.03,
+      "arm": "Loc"
+    },
+    {
+      "name": "G076.38-00.61",
+      "alias": "",
+      "ra": 306.856147,
+      "dec": 37.380128,
+      "parallax_mas": 0.77,
+      "parallax_error_mas": 0.053,
+      "arm": "Loc"
+    },
+    {
+      "name": "G078.12+03.63",
+      "alias": "IRAS20126+410",
+      "ra": 303.608625,
+      "dec": 41.225747,
+      "parallax_mas": 0.645,
+      "parallax_error_mas": 0.03,
+      "arm": "Loc"
+    },
+    {
+      "name": "G078.88+00.70",
+      "alias": "AFGL2591",
+      "ra": 307.353429,
+      "dec": 40.188775,
+      "parallax_mas": 0.3,
+      "parallax_error_mas": 0.024,
+      "arm": "Loc"
+    },
+    {
+      "name": "G079.73+00.99",
+      "alias": "IRAS20290+405",
+      "ra": 307.711138,
+      "dec": 41.040983,
+      "parallax_mas": 0.737,
+      "parallax_error_mas": 0.062,
+      "arm": "Loc"
+    },
+    {
+      "name": "G079.87+01.17",
+      "alias": "IRAS20286+410",
+      "ra": 307.621433,
+      "dec": 41.2649,
+      "parallax_mas": 0.62,
+      "parallax_error_mas": 0.027,
+      "arm": "Loc"
+    },
+    {
+      "name": "G080.79-01.92",
+      "alias": "NMLCyg",
+      "ra": 311.606417,
+      "dec": 40.1165,
+      "parallax_mas": 0.62,
+      "parallax_error_mas": 0.047,
+      "arm": "Loc"
+    },
+    {
+      "name": "G080.86+00.38",
+      "alias": "DR20",
+      "ra": 309.254,
+      "dec": 41.582139,
+      "parallax_mas": 0.687,
+      "parallax_error_mas": 0.038,
+      "arm": "Loc"
+    },
+    {
+      "name": "G081.75+00.59",
+      "alias": "DR21A",
+      "ra": 309.758304,
+      "dec": 42.416469,
+      "parallax_mas": 0.666,
+      "parallax_error_mas": 0.035,
+      "arm": "Loc"
+    },
+    {
+      "name": "G081.87+00.78",
+      "alias": "W75N",
+      "ra": 309.651775,
+      "dec": 42.626333,
+      "parallax_mas": 0.772,
+      "parallax_error_mas": 0.042,
+      "arm": "Loc"
+    },
+    {
+      "name": "G090.21+02.32",
+      "alias": "IRAS21007+495",
+      "ra": 315.594587,
+      "dec": 50.052308,
+      "parallax_mas": 1.483,
+      "parallax_error_mas": 0.038,
+      "arm": "Loc"
+    },
+    {
+      "name": "G090.92+01.48",
+      "alias": "",
+      "ra": 317.304035,
+      "dec": 50.017684,
+      "parallax_mas": 0.171,
+      "parallax_error_mas": 0.031,
+      "arm": "Out"
+    },
+    {
+      "name": "G092.67+03.07",
+      "alias": "",
+      "ra": 317.34055,
+      "dec": 52.376967,
+      "parallax_mas": 0.613,
+      "parallax_error_mas": 0.02,
+      "arm": "Loc"
+    },
+    {
+      "name": "G094.60-01.79",
+      "alias": "AFGL2789",
+      "ra": 324.992792,
+      "dec": 50.239165,
+      "parallax_mas": 0.221,
+      "parallax_error_mas": 0.013,
+      "arm": "Per"
+    },
+    {
+      "name": "G095.29-00.93",
+      "alias": "",
+      "ra": 324.918787,
+      "dec": 51.342447,
+      "parallax_mas": 0.206,
+      "parallax_error_mas": 0.015,
+      "arm": "Per"
+    },
+    {
+      "name": "G097.53+03.18",
+      "alias": "",
+      "ra": 323.05181,
+      "dec": 55.897136,
+      "parallax_mas": 0.133,
+      "parallax_error_mas": 0.017,
+      "arm": "Out"
+    },
+    {
+      "name": "G098.03+01.44",
+      "alias": "",
+      "ra": 325.756,
+      "dec": 54.938278,
+      "parallax_mas": 0.366,
+      "parallax_error_mas": 0.161,
+      "arm": "Per"
+    },
+    {
+      "name": "G100.37-03.57",
+      "alias": "",
+      "ra": 334.043188,
+      "dec": 52.359476,
+      "parallax_mas": 0.289,
+      "parallax_error_mas": 0.016,
+      "arm": "Per"
+    },
+    {
+      "name": "G105.41+09.87",
+      "alias": "",
+      "ra": 325.777004,
+      "dec": 66.115372,
+      "parallax_mas": 1.129,
+      "parallax_error_mas": 0.063,
+      "arm": "Loc"
+    },
+    {
+      "name": "G107.29+05.63",
+      "alias": "IRAS22198+633",
+      "ra": 335.361367,
+      "dec": 63.860533,
+      "parallax_mas": 1.288,
+      "parallax_error_mas": 0.107,
+      "arm": "Loc"
+    },
+    {
+      "name": "G108.18+05.51",
+      "alias": "",
+      "ra": 337.214215,
+      "dec": 64.228111,
+      "parallax_mas": 1.092,
+      "parallax_error_mas": 0.018,
+      "arm": "Loc"
+    },
+    {
+      "name": "G108.20+00.58",
+      "alias": "",
+      "ra": 342.381156,
+      "dec": 59.928335,
+      "parallax_mas": 0.227,
+      "parallax_error_mas": 0.037,
+      "arm": "Per"
+    },
+    {
+      "name": "G108.42+00.89",
+      "alias": "IRAS22480+600",
+      "ra": 342.495317,
+      "dec": 60.299069,
+      "parallax_mas": 0.4,
+      "parallax_error_mas": 0.05,
+      "arm": "Per"
+    },
+    {
+      "name": "G108.47-02.81",
+      "alias": "",
+      "ra": 345.633667,
+      "dec": 56.964278,
+      "parallax_mas": 0.309,
+      "parallax_error_mas": 0.01,
+      "arm": "Per"
+    },
+    {
+      "name": "G108.59+00.49",
+      "alias": "",
+      "ra": 343.159646,
+      "dec": 60.014413,
+      "parallax_mas": 0.405,
+      "parallax_error_mas": 0.033,
+      "arm": "Per"
+    },
+    {
+      "name": "G109.87+02.11",
+      "alias": "",
+      "ra": 344.075233,
+      "dec": 62.030434,
+      "parallax_mas": 1.228,
+      "parallax_error_mas": 0.024,
+      "arm": "Loc"
+    },
+    {
+      "name": "G110.19+02.47",
+      "alias": "IRAS22555+621",
+      "ra": 344.374192,
+      "dec": 62.496344,
+      "parallax_mas": 0.314,
+      "parallax_error_mas": 0.07,
+      "arm": "Per"
+    },
+    {
+      "name": "G111.23-01.23",
+      "alias": "",
+      "ra": 349.33662,
+      "dec": 59.479714,
+      "parallax_mas": 0.3,
+      "parallax_error_mas": 0.081,
+      "arm": "Per"
+    },
+    {
+      "name": "G111.25-00.76",
+      "alias": "",
+      "ra": 349.043092,
+      "dec": 59.92461,
+      "parallax_mas": 0.28,
+      "parallax_error_mas": 0.015,
+      "arm": "Per"
+    },
+    {
+      "name": "G111.54+00.77",
+      "alias": "NGC7538",
+      "ra": 348.439,
+      "dec": 61.469597,
+      "parallax_mas": 0.378,
+      "parallax_error_mas": 0.017,
+      "arm": "Per"
+    },
+    {
+      "name": "G115.05-00.04",
+      "alias": "PZCas",
+      "ra": 356.013673,
+      "dec": 61.789496,
+      "parallax_mas": 0.356,
+      "parallax_error_mas": 0.04,
+      "arm": "Per"
+    },
+    {
+      "name": "G121.29+00.65",
+      "alias": "L1287",
+      "ra": 9.197304,
+      "dec": 63.483933,
+      "parallax_mas": 1.077,
+      "parallax_error_mas": 0.039,
+      "arm": "Loc"
+    },
+    {
+      "name": "G122.01-07.08",
+      "alias": "IRAS00420+553",
+      "ra": 11.243321,
+      "dec": 55.779889,
+      "parallax_mas": 0.46,
+      "parallax_error_mas": 0.02,
+      "arm": "Per"
+    },
+    {
+      "name": "G123.06-06.30",
+      "alias": "NGC281",
+      "ra": 13.10292,
+      "dec": 56.564035,
+      "parallax_mas": 0.355,
+      "parallax_error_mas": 0.03,
+      "arm": "Per"
+    },
+    {
+      "name": "G123.06-06.30",
+      "alias": "NGC281W",
+      "ra": 13.100817,
+      "dec": 56.561994,
+      "parallax_mas": 0.421,
+      "parallax_error_mas": 0.022,
+      "arm": "Per"
+    },
+    {
+      "name": "G133.94+01.06",
+      "alias": "W3OH",
+      "ra": 36.765912,
+      "dec": 61.873675,
+      "parallax_mas": 0.512,
+      "parallax_error_mas": 0.01,
+      "arm": "Per"
+    },
+    {
+      "name": "G134.62-02.19",
+      "alias": "SPer",
+      "ra": 35.715461,
+      "dec": 58.586512,
+      "parallax_mas": 0.413,
+      "parallax_error_mas": 0.017,
+      "arm": "Per"
+    },
+    {
+      "name": "G135.27+02.79",
+      "alias": "",
+      "ra": 40.869033,
+      "dec": 62.95233,
+      "parallax_mas": 0.167,
+      "parallax_error_mas": 0.011,
+      "arm": "Out"
+    },
+    {
+      "name": "G136.84+01.16",
+      "alias": "",
+      "ra": 42.390029,
+      "dec": 60.807689,
+      "parallax_mas": 0.47,
+      "parallax_error_mas": 0.115,
+      "arm": "Per"
+    },
+    {
+      "name": "G160.14+03.15",
+      "alias": "",
+      "ra": 75.417682,
+      "dec": 47.121952,
+      "parallax_mas": 0.244,
+      "parallax_error_mas": 0.006,
+      "arm": "Out"
+    },
+    {
+      "name": "G168.06+00.82",
+      "alias": "IRAS05137+391",
+      "ra": 79.307265,
+      "dec": 39.372199,
+      "parallax_mas": 0.187,
+      "parallax_error_mas": 0.022,
+      "arm": "Out"
+    },
+    {
+      "name": "G170.65-00.24",
+      "alias": "IRAS05168+363",
+      "ra": 80.091958,
+      "dec": 36.632397,
+      "parallax_mas": 0.532,
+      "parallax_error_mas": 0.075,
+      "arm": "Per"
+    },
+    {
+      "name": "G173.48+02.44",
+      "alias": "",
+      "ra": 84.804441,
+      "dec": 35.764245,
+      "parallax_mas": 0.594,
+      "parallax_error_mas": 0.014,
+      "arm": "Per"
+    },
+    {
+      "name": "G174.20-00.07",
+      "alias": "AFGL5142",
+      "ra": 82.700072,
+      "dec": 33.798491,
+      "parallax_mas": 0.467,
+      "parallax_error_mas": 0.02,
+      "arm": "Per"
+    },
+    {
+      "name": "G176.51+00.20",
+      "alias": "",
+      "ra": 84.46723,
+      "dec": 32.001091,
+      "parallax_mas": 1.038,
+      "parallax_error_mas": 0.021,
+      "arm": "Loc"
+    },
+    {
+      "name": "G182.67-03.26",
+      "alias": "",
+      "ra": 84.868437,
+      "dec": 24.942207,
+      "parallax_mas": 0.157,
+      "parallax_error_mas": 0.042,
+      "arm": "Out"
+    },
+    {
+      "name": "G183.72-03.66",
+      "alias": "",
+      "ra": 85.100948,
+      "dec": 23.848536,
+      "parallax_mas": 0.629,
+      "parallax_error_mas": 0.012,
+      "arm": "Per"
+    },
+    {
+      "name": "G188.79+01.03",
+      "alias": "IRAS06061-215",
+      "ra": 92.279063,
+      "dec": 21.844833,
+      "parallax_mas": 0.496,
+      "parallax_error_mas": 0.103,
+      "arm": "Per"
+    },
+    {
+      "name": "G188.94+00.88",
+      "alias": "S252",
+      "ra": 92.222267,
+      "dec": 21.641416,
+      "parallax_mas": 0.476,
+      "parallax_error_mas": 0.006,
+      "arm": "Per"
+    },
+    {
+      "name": "G192.16-03.81",
+      "alias": "",
+      "ra": 89.556375,
+      "dec": 16.533028,
+      "parallax_mas": 0.66,
+      "parallax_error_mas": 0.04,
+      "arm": "Per"
+    },
+    {
+      "name": "G192.60-00.04",
+      "alias": "S255",
+      "ra": 93.225042,
+      "dec": 17.989778,
+      "parallax_mas": 0.601,
+      "parallax_error_mas": 0.039,
+      "arm": "Per"
+    },
+    {
+      "name": "G196.45-01.67",
+      "alias": "S269",
+      "ra": 93.656837,
+      "dec": 13.826859,
+      "parallax_mas": 0.242,
+      "parallax_error_mas": 0.011,
+      "arm": "Out"
+    },
+    {
+      "name": "G209.00-19.38",
+      "alias": "Orion",
+      "ra": 83.815833,
+      "dec": -5.38725,
+      "parallax_mas": 2.421,
+      "parallax_error_mas": 0.019,
+      "arm": "Loc"
+    },
+    {
+      "name": "G211.59+01.05",
+      "alias": "",
+      "ra": 103.188838,
+      "dec": 1.673076,
+      "parallax_mas": 0.239,
+      "parallax_error_mas": 0.01,
+      "arm": "Out"
+    },
+    {
+      "name": "G213.70-12.59",
+      "alias": "",
+      "ra": 91.94941,
+      "dec": -6.382385,
+      "parallax_mas": 1.148,
+      "parallax_error_mas": 0.03,
+      "arm": "Loc"
+    },
+    {
+      "name": "G217.79+01.05",
+      "alias": "V838Mon",
+      "ra": 106.02009,
+      "dec": -3.847399,
+      "parallax_mas": 0.163,
+      "parallax_error_mas": 0.016,
+      "arm": "Out"
+    },
+    {
+      "name": "G229.57+00.15",
+      "alias": "",
+      "ra": 110.757383,
+      "dec": -14.692872,
+      "parallax_mas": 0.218,
+      "parallax_error_mas": 0.012,
+      "arm": "Per"
+    },
+    {
+      "name": "G232.62+00.99",
+      "alias": "",
+      "ra": 113.04075,
+      "dec": -16.970222,
+      "parallax_mas": 0.596,
+      "parallax_error_mas": 0.035,
+      "arm": "Loc"
+    },
+    {
+      "name": "G236.81+01.98",
+      "alias": "",
+      "ra": 116.117653,
+      "dec": -20.141835,
+      "parallax_mas": 0.326,
+      "parallax_error_mas": 0.026,
+      "arm": "Per"
+    },
+    {
+      "name": "G239.35-05.06",
+      "alias": "VYCMa",
+      "ra": 110.743025,
+      "dec": -25.767517,
+      "parallax_mas": 0.855,
+      "parallax_error_mas": 0.057,
+      "arm": "Loc"
+    },
+    {
+      "name": "G240.31+00.07",
+      "alias": "",
+      "ra": 116.216532,
+      "dec": -24.128159,
+      "parallax_mas": 0.187,
+      "parallax_error_mas": 0.014,
+      "arm": "Per"
+    }
+  ]
+}

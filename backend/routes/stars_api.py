@@ -34,6 +34,104 @@ class BrightCatalogResponse(BaseModel):
     query_time_ms: Optional[float] = None
 
 
+class GalaxyAtlasResponse(StarResponse):
+    """Response model for the quality-filtered all-sky Gaia sample."""
+    data_source: str = "Gaia DR3 via MAST TAP"
+    selection: str = (
+        "random-index sample; G < 17; parallax S/N >= 5; RUWE < 1.4"
+    )
+    distance_method: str = "inverse parallax (1000 / parallax_mas)"
+
+
+@router.get("/local-neighborhood", response_model=StarResponse)
+async def query_local_neighborhood(
+    radius_pc: int = Query(1000, ge=250, le=2000, description="Maximum heliocentric distance in parsecs"),
+    max_stars: int = Query(100000, ge=1000, le=100000, description="Maximum Gaia sources to return"),
+):
+    """Fetch a bounded Gaia DR3 sample with reliable parallaxes near the Sun."""
+    try:
+        start_time = time.time()
+        cache_key = f"stars:local-neighborhood:v2:{radius_pc}:{max_stars}:15.0"
+        cached_result = await cache_service.get(cache_key)
+        if cached_result is not None:
+            return StarResponse(
+                count=len(cached_result),
+                stars=cached_result,
+                cached=True,
+                query_time_ms=0,
+            )
+
+        stars = await gaia_service.query_local_neighborhood_async(
+            radius_pc=radius_pc,
+            max_stars=max_stars,
+            magnitude_limit=15.0,
+        )
+        await cache_service.set(cache_key, stars)
+        query_time = (time.time() - start_time) * 1000
+        logger.info(
+            f"Local-neighborhood query returned {len(stars)} Gaia stars "
+            f"within {radius_pc} pc in {query_time:.2f}ms"
+        )
+        return StarResponse(
+            count=len(stars),
+            stars=stars,
+            cached=False,
+            query_time_ms=query_time,
+        )
+    except Exception as e:
+        logger.exception("Local-neighborhood query failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gaia local-neighborhood query failed: {e}",
+        ) from e
+
+
+@router.get("/galaxy-atlas", response_model=GalaxyAtlasResponse)
+async def query_galaxy_atlas(
+    max_stars: int = Query(
+        100000,
+        ge=1000,
+        le=100000,
+        description="Maximum all-sky Gaia DR3 sources to return",
+    ),
+):
+    """Serve a bounded Gaia DR3 all-sky sample for the Milky Way overview."""
+    try:
+        start_time = time.time()
+        cache_key = f"stars:galaxy-atlas:v1:mast:{max_stars}"
+        cached_result = await cache_service.get(cache_key)
+        if cached_result is not None:
+            return GalaxyAtlasResponse(
+                count=len(cached_result),
+                stars=cached_result,
+                cached=True,
+                query_time_ms=0,
+            )
+
+        stars = await gaia_service.query_galaxy_atlas_async(max_stars=max_stars)
+        if not stars:
+            raise RuntimeError("MAST returned no Gaia DR3 sources for the atlas sample.")
+
+        await cache_service.set(cache_key, stars)
+        query_time = (time.time() - start_time) * 1000
+        logger.info(
+            f"Galaxy atlas query returned {len(stars)} Gaia DR3 sources "
+            f"in {query_time:.2f}ms"
+        )
+        return GalaxyAtlasResponse(
+            count=len(stars),
+            stars=stars,
+            cached=False,
+            query_time_ms=query_time,
+        )
+    except Exception as e:
+        logger.exception("Galaxy atlas query failed")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Gaia DR3 galaxy-atlas query failed: {e}",
+        ) from e
+
+
 # Simple GET endpoint for frontend compatibility
 @router.get("/region", response_model=StarResponse)
 async def query_region(
