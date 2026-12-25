@@ -41,3 +41,7 @@ python -m unittest discover -s tests -v
 ```
 
 The API route tests mock the archive service and make no external requests.
+
+## Docker
+
+The root `Dockerfile` installs the pinned backend requirements onto `python:3.12-slim`, copies the app and viewer assets, and runs both services with the repository's process supervisor. From the repository root, build and launch with `docker compose up --build`; the viewer is served on port 3000 and the API on port 5000.

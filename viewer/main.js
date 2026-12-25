@@ -1,3 +1,5 @@
+import * as THREE from "./three.module.js";
+
 // ========== API Base & Status UI Helpers ==========
 const API_BASE = (() => {
   const url = new URL(window.location.href);
@@ -303,7 +305,6 @@ class CosmicWebViewer {
     this.lastCameraPosition = new THREE.Vector3();
 
     // Star labels
-    this.labels = [];
     this.labelContainer = null;
     this.famousStars = null;
     this.namedStars = [];
@@ -316,40 +317,12 @@ class CosmicWebViewer {
     this.showSolarSystemLabels = false; // Toggle for solar system LABELS only
     this.solarSystemPoints = null;
 
-    // Live API integration
-    this.apiUrl = API_BASE;
-    this.isLoadingData = false;
-    this.lastLoadPosition = new THREE.Vector3();
-    this.loadRadius = 1000; // Load new data when camera moves this far
-    this.starCache = new Map(); // Cache loaded stars by region
-
-    // Data streaming
-    this.currentRegion = null;
     this.loadedStarCount = 0;
-
-    // Reload thresholds
-    this.lastLoadDirection = new THREE.Vector3();
-    this.loadAngleThresholdDeg = 10; // Reload when view direction changes this much
 
     // Saved camera viewpoints (for quick return)
     this.savedViews = [null, null, null];
 
-    // Constellation and label data
-    this.constellations = [];
-    this.brightStars = [];
-    this.constellationLines = null;
-    this.starLabels = [];
-    this.showConstellations = true;
-    this.constellationMaterial = null;
-    this.constellationBaseOpacity = 0.5;
-    this.constellationFlashTime = 0;
-    this.constellationFlashDuration = 2000; // ms
-    this.constellationBaseColor = new THREE.Color(0x66ccff);
-    this.constellationFlashColor = new THREE.Color(0xffffff);
-    this.constellationsWorldSpace = false;
-
     // Bright star catalog (base sky layer)
-    this.brightStarCatalog = [];
     this.catalogLoaded = false;
 
     // CLEAN navigation system (video game style)
@@ -405,9 +378,6 @@ class CosmicWebViewer {
 
     // Load solar system data
     await this.loadSolarSystem();
-
-    // NOTE: Constellations disabled for now (UI is too janky).
-    // await this.loadConstellations();
 
     // Load 20K star catalog with real 3D positions
     await this.loadBrightCatalog();
@@ -519,12 +489,7 @@ class CosmicWebViewer {
       );
 
       // Convert to our format and render on sphere
-      this.brightStarCatalog = this.convertApiStarsToGalaxyData(data.stars, {
-        ra: 0,
-        dec: 0,
-      });
-
-      this.galaxyData = this.brightStarCatalog;
+      this.galaxyData = this.convertApiStarsToGalaxyData(data.stars);
       this.loadedStarCount = data.count || data.stars?.length || 0;
       this.catalogLoaded = true;
 
@@ -1035,59 +1000,6 @@ class CosmicWebViewer {
     return { ra, dec, distance };
   }
 
-  // Convert a direction vector to celestial coordinates (RA/Dec)
-  vectorToEquatorialDir(vector) {
-    const dir = vector.clone().normalize();
-    // Interpret dir.x, dir.y, dir.z like unit-sphere coordinates
-    // dec = asin(y), ra = atan2(z, x)
-    let dec = (Math.asin(dir.y) * 180) / Math.PI;
-    let ra = (Math.atan2(dir.z, dir.x) * 180) / Math.PI;
-    if (ra < 0) ra += 360;
-    dec = Math.max(-90, Math.min(90, dec));
-    return { ra, dec };
-  }
-
-  // Find nearest bright catalog star to given RA/Dec (degrees)
-  findNearestBrightStarPosition(raDeg, decDeg) {
-    if (!this.brightStarCatalog || this.brightStarCatalog.length === 0) {
-      return null;
-    }
-
-    let bestStar = null;
-    let bestScore = Infinity;
-
-    const raRad = THREE.MathUtils.degToRad(raDeg);
-    const decRad = THREE.MathUtils.degToRad(decDeg);
-    const sinDec = Math.sin(decRad);
-    const cosDec = Math.cos(decRad);
-
-    for (const star of this.brightStarCatalog) {
-      if (star.ra == null || star.dec == null) continue;
-      const ra2 = THREE.MathUtils.degToRad(star.ra);
-      const dec2 = THREE.MathUtils.degToRad(star.dec);
-      const sinDec2 = Math.sin(dec2);
-      const cosDec2 = Math.cos(dec2);
-
-      // Angular separation (great-circle distance) using dot product
-      const cosD =
-        sinDec * sinDec2 +
-        cosDec * cosDec2 * Math.cos(raRad - ra2);
-      const d = Math.acos(Math.max(-1, Math.min(1, cosD))); // radians
-
-      if (d < bestScore) {
-        bestScore = d;
-        bestStar = star;
-      }
-    }
-
-    // If we found something reasonable (< ~5 degrees), use that star's 3D position
-    if (bestStar && bestScore < THREE.MathUtils.degToRad(5)) {
-      return bestStar.pos ? bestStar.pos.clone() : new THREE.Vector3(bestStar.x, bestStar.y, bestStar.z);
-    }
-
-    return null;
-  }
-
   // Convert celestial coordinates back to 3D position
   equatorialToPosition(ra, dec, distance) {
     // Convert degrees to radians
@@ -1102,341 +1014,8 @@ class CosmicWebViewer {
     return new THREE.Vector3(x, y, z);
   }
 
-  // Load constellation data
-  async loadConstellations() {
-    try {
-      // The viewer is served from /viewer/, so use absolute path to /data/
-      console.log("🔭 Loading constellation data...");
-      let response = await fetch("/data/constellations.json");
-      
-      if (!response.ok) {
-        // Fallback for local file:// access
-        response = await fetch("../data/constellations.json");
-      }
-      if (!response.ok) throw new Error(`Constellation data not found (status: ${response.status})`);
-      
-      const data = await response.json();
-      this.constellations = data.constellations || [];
-      this.brightStars = data.brightStars || [];
-      console.log(`✅ Loaded ${this.constellations.length} constellations`);
-
-      // Populate constellation dropdown in HUD (if present)
-      this.populateConstellationDropdown();
-    } catch (error) {
-      console.warn("⚠️ Could not load constellation data:", error.message);
-      // Not critical - continue without constellations
-    }
-  }
-
-  // Populate the HUD dropdown with available constellations
-  populateConstellationDropdown() {
-    const select = document.getElementById("constellationSelect");
-    if (!select || !this.constellations || !this.constellations.length) return;
-
-    // Reset options with a placeholder
-    select.innerHTML = '<option value="">Select constellation…</option>';
-
-    const names = this.constellations
-      .map((c) => c.name)
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b));
-
-    for (const name of names) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = name;
-      select.appendChild(option);
-    }
-  }
-
-  // Create constellation line overlays
-  createConstellationLines() {
-    // Remove old lines if any
-    if (this.constellationLines) {
-      this.scene.remove(this.constellationLines);
-      this.constellationLines.geometry.dispose();
-      this.constellationLines.material.dispose();
-    }
-    if (!this.constellations || this.constellations.length === 0) {
-      this.constellationLines = null;
-      this.constellationsWorldSpace = false;
-      return;
-    }
-
-    const linePositions = [];
-    const haveBrightCatalog =
-      this.brightStarCatalog && this.brightStarCatalog.length > 0;
-
-    if (haveBrightCatalog) {
-      // WORLD-SPACE MODE: anchor line endpoints to real bright stars
-      for (const constellation of this.constellations) {
-        if (!constellation.lines) continue;
-        for (const segment of constellation.lines) {
-          if (!Array.isArray(segment) || segment.length < 4) continue;
-          const [ra1, dec1, ra2, dec2] = segment;
-
-          const pos1 = this.findNearestBrightStarPosition(ra1, dec1);
-          const pos2 = this.findNearestBrightStarPosition(ra2, dec2);
-          if (!pos1 || !pos2) continue;
-
-          linePositions.push(pos1.x, pos1.y, pos1.z);
-          linePositions.push(pos2.x, pos2.y, pos2.z);
-        }
-      }
-
-      // If for some reason we couldn't anchor anything, fall back to overlay
-      if (linePositions.length === 0) {
-        console.warn(
-          "⚠️ No world-space constellation segments could be anchored; falling back to overlay sphere."
-        );
-      } else {
-        this.constellationsWorldSpace = true;
-      }
-    }
-
-    // Fallback: draw on a celestial sphere around the camera (overlay mode)
-    if (linePositions.length === 0) {
-      const sphereRadius = 800;
-      for (const constellation of this.constellations) {
-        if (!constellation.lines) continue;
-        for (const segment of constellation.lines) {
-          if (!Array.isArray(segment) || segment.length < 4) continue;
-          const [ra1, dec1, ra2, dec2] = segment;
-
-          const pos1 = this.equatorialToPosition(ra1, dec1, sphereRadius);
-          const pos2 = this.equatorialToPosition(ra2, dec2, sphereRadius);
-
-          linePositions.push(pos1.x, pos1.y, pos1.z);
-          linePositions.push(pos2.x, pos2.y, pos2.z);
-        }
-      }
-      this.constellationsWorldSpace = false;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(linePositions, 3)
-    );
-
-    // Brighter, more visible lines
-    const material = new THREE.LineBasicMaterial({
-      color: this.constellationBaseColor.clone(),
-      transparent: true,
-      opacity: this.constellationBaseOpacity,
-      depthTest: false, // Always render on top
-      depthWrite: false,
-    });
-
-    this.constellationMaterial = material;
-    this.constellationLines = new THREE.LineSegments(geometry, material);
-    this.scene.add(this.constellationLines);
-    this.constellationLines.visible = this.showConstellations;
-
-    console.log(
-      `✨ Created constellation lines for ${this.constellations.length} constellations (worldSpace=${this.constellationsWorldSpace})`
-    );
-  }
-
-  // Look toward a constellation (points camera in that direction)
-  lookAtConstellation(name) {
-    const constellation = this.constellations.find((c) =>
-      c.name.toLowerCase() === name.toLowerCase()
-    );
-
-    if (!constellation || !constellation.lines || !constellation.lines.length) {
-      console.warn(`Constellation "${name}" not found`);
-      return;
-    }
-
-    // Calculate center of constellation from all segment endpoints
-    let totalRA = 0,
-      totalDec = 0,
-      count = 0;
-    for (const segment of constellation.lines) {
-      if (!Array.isArray(segment) || segment.length < 4) continue;
-      const [ra1, dec1, ra2, dec2] = segment;
-      totalRA += ra1 + ra2;
-      totalDec += dec1 + dec2;
-      count += 2;
-    }
-
-    if (!count) {
-      console.warn(`Constellation "${name}" has no valid segments`);
-      return;
-    }
-
-    const centerRA = totalRA / count;
-    const centerDec = totalDec / count;
-
-    // Convert to look direction (at distance 100 from camera)
-    const lookTarget = this.equatorialToPosition(centerRA, centerDec, 100);
-    lookTarget.add(this.camera.position);
-
-    // Smoothly look toward constellation
-    this.camera.lookAt(lookTarget);
-
-    // Update rotation targets
-    this.targetRotationX = this.camera.rotation.x;
-    this.targetRotationY = this.camera.rotation.y;
-
-    console.log(
-      `👀 Looking at ${name} (RA: ${centerRA.toFixed(1)}°, Dec: ${centerDec.toFixed(1)}°)`
-    );
-    this.updateStatus(`Looking at ${name}`);
-  }
-
-  // Smoothly fly the camera to a constellation (Stellarium-style jump)
-  navigateToConstellation(name) {
-    if (!this.constellations || !this.constellations.length) {
-      console.warn("No constellations loaded");
-      return;
-    }
-
-    const constellation = this.constellations.find(
-      (c) => c.name && c.name.toLowerCase() === name.toLowerCase()
-    );
-    if (!constellation || !constellation.lines || !constellation.lines.length) {
-      console.warn(`Constellation "${name}" not found`);
-      return;
-    }
-
-    // Prefer a true 3D centroid built from anchored bright stars
-    let centerPos = null;
-    if (this.brightStarCatalog && this.brightStarCatalog.length > 0) {
-      const acc = new THREE.Vector3();
-      let count = 0;
-      for (const segment of constellation.lines) {
-        if (!Array.isArray(segment) || segment.length < 4) continue;
-        const [ra1, dec1, ra2, dec2] = segment;
-        const p1 = this.findNearestBrightStarPosition(ra1, dec1);
-        const p2 = this.findNearestBrightStarPosition(ra2, dec2);
-        if (p1) {
-          acc.add(p1);
-          count++;
-        }
-        if (p2) {
-          acc.add(p2);
-          count++;
-        }
-      }
-      if (count > 0) {
-        acc.multiplyScalar(1 / count);
-        centerPos = acc;
-      }
-    }
-
-    // Fallback: use RA/Dec center at a fixed distance shell
-    if (!centerPos) {
-      let totalRA = 0;
-      let totalDec = 0;
-      let count = 0;
-      for (const segment of constellation.lines) {
-        if (!Array.isArray(segment) || segment.length < 4) continue;
-        const [ra1, dec1, ra2, dec2] = segment;
-        totalRA += ra1 + ra2;
-        totalDec += dec1 + dec2;
-        count += 2;
-      }
-      if (!count) {
-        console.warn(`Constellation "${name}" has no valid segments`);
-        return;
-      }
-      const centerRA = totalRA / count;
-      const centerDec = totalDec / count;
-      // Place centroid on a shell well inside the bright-star field
-      const shellDistance = 400;
-      centerPos = this.equatorialToPosition(centerRA, centerDec, shellDistance);
-    }
-
-    // Reuse star navigation system with a synthetic star at the centroid
-    const pseudoStar = { x: centerPos.x, y: centerPos.y, z: centerPos.z };
-    this.navigateToStar(pseudoStar);
-    this.updateStatus(`Jumping to ${constellation.name}`);
-  }
-
-  // Load stars visible in current view
-  async loadStarsInView() {
-    if (this.isLoadingData) {
-      console.log("⏳ Already loading data...");
-      return;
-    }
-
-    // Check if we need to reload based on camera movement
-    const currentPos = this.camera.position;
-    const distMoved = currentPos.distanceTo(this.lastLoadPosition);
-
-    if (distMoved < this.loadRadius && this.galaxyData.length > 0) {
-      // console.log(`📍 Camera moved ${distMoved.toFixed(0)} units (threshold: ${this.loadRadius})`);
-      return; // Don't reload if camera hasn't moved far
-    }
-
-    this.isLoadingData = true;
-    this.updateStatus("Loading stars from Gaia DR3...");
-
-    try {
-      // Use camera look direction to select sky region
-      const forward = new THREE.Vector3();
-      this.camera.getWorldDirection(forward);
-      const { ra, dec } = this.vectorToEquatorialDir(forward);
-
-      // Calculate viewing radius (larger radius = more stars)
-      const radius = 15.0; // degrees of sky to query
-      const limit = 5000; // max stars per query
-
-      console.log(
-        `🌍 Querying local Gaia DR3 catalog: RA=${ra.toFixed(2)}°, Dec=${dec.toFixed(
-          2
-        )}°, radius=${radius}°`
-      );
-
-      // Query backend API
-      const url = `${this.apiUrl}/api/stars/region?ra=${ra}&dec=${dec}&radius=${radius}&limit=${limit}`;
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      console.log(
-        `✅ Loaded ${
-          data.count
-        } stars from Gaia DR3 (${data.query_time_ms.toFixed(0)}ms, cached: ${
-          data.cached
-        })`
-      );
-
-      // Convert API data to our format
-      this.galaxyData = this.convertApiStarsToGalaxyData(data.stars, {
-        ra,
-        dec,
-      });
-      this.loadedStarCount = data.count;
-      this.currentRegion = { ra, dec, radius };
-      this.lastLoadPosition.copy(this.camera.position);
-      this.lastLoadDirection.copy(forward);
-
-      // Update the visualization
-      this.createGalaxyPoints();
-
-      this.updateStatus(
-        `Viewing ${this.loadedStarCount} stars from Gaia DR3 (planetarium mode)`
-      );
-    } catch (error) {
-      console.error("❌ Failed to load local region data:", error);
-      this.updateStatus("Failed to load local region data - using fallback");
-
-      // Fallback to test data if API fails
-      await this.loadFallbackData();
-    } finally {
-      this.isLoadingData = false;
-    }
-  }
-
   // Convert API star data to internal format
-  convertApiStarsToGalaxyData(apiStars, centerCoords) {
+  convertApiStarsToGalaxyData(apiStars) {
     const stars = [];
 
     // More accurate color mapping:
@@ -1533,81 +1112,6 @@ class CosmicWebViewer {
     }
 
     return stars;
-  }
-
-  // Fallback data if API is unavailable
-  async loadFallbackData() {
-    try {
-      const response = await fetch("/data/milky_way_stars.csv");
-      const csvText = await response.text();
-      this.galaxyData = this.parseCSV(csvText);
-      console.log(
-        `✅ Loaded ${this.galaxyData.length} stars from CSV fallback`
-      );
-      this.createGalaxyPoints();
-    } catch (error) {
-      console.log("Using generated test data...");
-      this.createTestData();
-      this.createGalaxyPoints();
-    }
-  }
-
-  async loadGalaxyData() {
-    // Legacy function - now handled by loadStarsInView
-    await this.loadStarsInView();
-  }
-
-  parseCSV(csvText) {
-    const lines = csvText.split("\n");
-    const galaxies = [];
-
-    const spectralColors = {
-      O: [0.2, 0.4, 1.0],
-      B: [0.4, 0.7, 1.0],
-      A: [1.0, 1.0, 1.0],
-      F: [1.0, 1.0, 0.8],
-      G: [1.0, 1.0, 0.6],
-      K: [1.0, 0.8, 0.4],
-      M: [1.0, 0.6, 0.3],
-    };
-
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-
-      const values = line.split(",");
-      if (values.length >= 5) {
-        const spectralType = values[4].trim().toUpperCase();
-        const color = spectralColors[spectralType] || [1.0, 1.0, 1.0];
-        const scaleFactor = 0.5;
-
-        galaxies.push({
-          x: parseFloat(values[0]) * scaleFactor,
-          y: parseFloat(values[1]) * scaleFactor,
-          z: parseFloat(values[2]) * scaleFactor,
-          r: color[0],
-          g: color[1],
-          b: color[2],
-          magnitude: parseFloat(values[3]) || 15.0,
-        });
-      }
-    }
-    return galaxies;
-  }
-
-  createTestData() {
-    this.galaxyData = [];
-    for (let i = 0; i < 5000; i++) {
-      this.galaxyData.push({
-        x: (Math.random() - 0.5) * 1000,
-        y: (Math.random() - 0.5) * 1000,
-        z: (Math.random() - 0.5) * 1000,
-        r: Math.random(),
-        g: Math.random(),
-        b: Math.random(),
-        magnitude: 10 + Math.random() * 10,
-      });
-    }
   }
 
   createGalaxyPoints() {
@@ -1797,49 +1301,6 @@ class CosmicWebViewer {
       }
     }
 
-    // Keep constellation lines centered on camera in overlay mode;
-    // in world-space mode they sit fixed among the stars.
-    if (this.constellationLines) {
-      if (!this.constellationsWorldSpace) {
-        this.constellationLines.position.copy(this.camera.position);
-      } else {
-        this.constellationLines.position.set(0, 0, 0);
-      }
-
-      // Handle brightness + color flash when toggled on
-      if (this.constellationMaterial) {
-        if (this.showConstellations && this.constellationFlashTime) {
-          const elapsed = now - this.constellationFlashTime;
-          const t = Math.min(elapsed / this.constellationFlashDuration, 1);
-
-          // Ease-out opacity: start very bright, fade back to base
-          const extra = (1 - t) * 1.0; // up to +1.0 opacity boost
-          this.constellationMaterial.opacity =
-            this.constellationBaseOpacity + extra;
-
-          // Color flash: start white, fade back to cyan
-          this.constellationMaterial.color.lerpColors(
-            this.constellationFlashColor,
-            this.constellationBaseColor,
-            t
-          );
-
-          if (t >= 1) {
-            // Flash finished
-            this.constellationFlashTime = 0;
-            this.constellationMaterial.opacity = this.constellationBaseOpacity;
-            this.constellationMaterial.color.copy(this.constellationBaseColor);
-          }
-        } else {
-          // Ensure state is sane when flash not active
-          this.constellationMaterial.opacity = this.showConstellations
-            ? this.constellationBaseOpacity
-            : 0.0;
-          this.constellationMaterial.color.copy(this.constellationBaseColor);
-        }
-      }
-    }
-
     // Advance simulated time for motion when enabled
     if (this.timeWarpEnabled && this.catalogLoaded) {
       this.elapsedSimYears += this.timeWarpSpeedYearsPerSecond * delta;
@@ -1995,7 +1456,7 @@ class CosmicWebViewer {
       this.planeOverlay = null;
     }
 
-    const radius = 1000; // match constellation sphere
+    const radius = 1000;
     const segments = 256;
     const positions = new Float32Array((segments) * 3);
     for (let i = 0; i < segments; i++) {
@@ -2172,30 +1633,6 @@ class CosmicWebViewer {
 
     this.updateStatus(`Returning to view ${slotIndex + 1}`);
     console.log(`📍 Loading view ${slotIndex + 1}`, view);
-  }
-
-  toggleConstellations() {
-    this.showConstellations = !this.showConstellations;
-    if (this.constellationLines) {
-      this.constellationLines.visible = this.showConstellations;
-    }
-    const btn = document.getElementById("toggleConstellations");
-    if (btn) {
-      btn.classList.toggle('active', this.showConstellations);
-      const textSpan = btn.querySelector('.btn-text');
-      if (textSpan) {
-        textSpan.textContent = this.showConstellations ? 'Hide Lines' : 'Constellations';
-      }
-    }
-
-    // When turning ON, trigger a short brightness flash so lines are obvious
-    if (this.showConstellations && this.constellationMaterial) {
-      this.constellationFlashTime = performance.now();
-      this.constellationMaterial.opacity = 1.0; // start bright
-    }
-    console.log(
-      `Constellations ${this.showConstellations ? "visible" : "hidden"}`
-    );
   }
 
   toggleStarLabels() {

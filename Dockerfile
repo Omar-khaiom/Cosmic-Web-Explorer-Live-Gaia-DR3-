@@ -1,14 +1,20 @@
-# Simple combined container: reuse existing image with all deps
-# We base on omarkhaiom/celestial-navigator:latest (already has Python + libs)
+FROM python:3.12-slim
 
-FROM omarkhaiom/celestial-navigator:latest
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Work dir must remain the backend folder so "python -m uvicorn app:app" still works
-WORKDIR /app/backend
+WORKDIR /app
 
-# Overlay updated backend, viewer, and data onto the existing image
-COPY backend/ /app/backend/
+COPY backend/requirements.txt /app/backend/requirements.txt
+RUN python -m pip install --no-cache-dir -r /app/backend/requirements.txt
+
+COPY backend/app.py backend/config.py /app/backend/
+COPY backend/routes/ /app/backend/routes/
+COPY backend/services/ /app/backend/services/
 COPY viewer/ /app/viewer/
 COPY data/ /app/data/
+COPY entrypoint.py /app/entrypoint.py
 
-# Keep the base image's CMD/entrypoint (it already starts the app)
+EXPOSE 3000 5000
+
+CMD ["python", "/app/entrypoint.py"]

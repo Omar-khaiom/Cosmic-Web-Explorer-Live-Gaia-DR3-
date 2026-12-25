@@ -8,6 +8,7 @@ An interactive Three.js star viewer with a local-horizon sky chart. It uses Gaia
 - Queries sky regions from that same local catalog. Region navigation does not fetch deeper stars unless the local database itself contains them.
 - Provides optional Gaia Archive cone/frustum API routes. These are on-demand queries of archived data; the frustum route is currently an approximate cone query, not exact camera-frustum culling.
 - Includes star search/details, coordinate-frame controls, and Sky Tonight. Sky Tonight uses the loaded catalog and approximate solar-system positions.
+- Bundles Three.js r188 as a local ES module; the viewer does not depend on a CDN at runtime.
 - Falls back to the bundled 20-star sample when the SQLite catalog is absent.
 
 ## Requirements
@@ -41,6 +42,16 @@ chmod +x start_all.sh
 ```
 
 Open <http://localhost:3000/viewer/index.html>. API health is at <http://localhost:5000/health>; interactive API docs are at <http://localhost:5000/docs>.
+
+## Run with Docker
+
+Build a self-contained image from the included Python base and start both services:
+
+```powershell
+docker compose up --build
+```
+
+Open <http://localhost:3000/viewer/index.html>; the API is at <http://localhost:5000>. Compose exposes both ports and checks that the API and viewer respond. To stop the services, run `docker compose down`.
 
 ## Download the full local catalog
 

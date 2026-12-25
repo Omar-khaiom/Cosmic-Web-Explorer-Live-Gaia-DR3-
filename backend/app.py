@@ -132,7 +132,7 @@ for viewer_path in viewer_paths:
 else:
     logger.warning("⚠️ Viewer directory not found - static files not mounted")
 
-# Mount data directory for constellations.json etc.
+# Mount bundled fallback catalog data.
 data_paths = [
     Path(__file__).parent.parent / "data",  # Local development
     Path("/app/data"),                       # Container
