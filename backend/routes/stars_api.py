@@ -1,7 +1,8 @@
 """
 API Routes for Star Queries
-Handles real-time Gaia data requests from frontend
+Handles local catalog requests and on-demand Gaia Archive queries
 """
+import time
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Optional
 from pydantic import BaseModel, Field
@@ -9,7 +10,7 @@ from loguru import logger
 
 from services.local_catalog_service import local_catalog_service
 from services.cache_service import cache_service
-from config import settings
+from services.gaia_service import gaia_service
 
 
 router = APIRouter(prefix="/api/stars", tags=["stars"])
@@ -47,14 +48,13 @@ async def query_region(
     Example: /api/stars/region?ra=266.4&dec=-29.0&radius=5.0&limit=1000
     """
     try:
-        import time
         start_time = time.time()
         
         # Check cache
-        cache_key = f"stars:region:{ra:.2f}:{dec:.2f}:{radius:.2f}:{limit}"
+        cache_key = f"stars:region:v2:{ra:.2f}:{dec:.2f}:{radius:.2f}:{limit}"
         
         cached_result = await cache_service.get(cache_key)
-        if cached_result:
+        if cached_result is not None:
             return StarResponse(
                 count=len(cached_result),
                 stars=cached_result,
@@ -103,14 +103,13 @@ async def get_bright_catalog(
     Example: /api/stars/bright-catalog?mag_limit=7.0
     """
     try:
-        import time
         start_time = time.time()
         
         # Cache key for bright catalog
         cache_key = f"stars:bright_catalog:{mag_limit}"
         
         cached_result = await cache_service.get(cache_key)
-        if cached_result:
+        if cached_result is not None:
             logger.info(f"Returning cached bright catalog ({len(cached_result)} stars, mag<{mag_limit})")
             return BrightCatalogResponse(
                 count=len(cached_result),
@@ -126,7 +125,7 @@ async def get_bright_catalog(
         # Use local catalog service (no network calls!)
         stars = await local_catalog_service.query_all_bright_stars_async(mag_limit=mag_limit)
         
-        # Cache permanently (bright stars don't change)
+        # Cache according to the configured TTL.
         await cache_service.set(cache_key, stars)
         
         query_time = (time.time() - start_time) * 1000
@@ -185,7 +184,6 @@ async def query_cone(params: ConeQueryParams):
     ```
     """
     try:
-        import time
         start_time = time.time()
         
         # Check cache
@@ -199,7 +197,7 @@ async def query_cone(params: ConeQueryParams):
         }
         
         cached_result = await cache_service.get(cache_key)
-        if cached_result:
+        if cached_result is not None:
             return StarResponse(
                 count=len(cached_result),
                 stars=cached_result,
@@ -255,7 +253,6 @@ async def query_frustum(params: FrustumQueryParams):
     ```
     """
     try:
-        import time
         start_time = time.time()
         
         # Check cache
@@ -277,7 +274,7 @@ async def query_frustum(params: FrustumQueryParams):
         }
         
         cached_result = await cache_service.get(cache_key)
-        if cached_result:
+        if cached_result is not None:
             return StarResponse(
                 count=len(cached_result),
                 stars=cached_result,

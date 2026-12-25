@@ -312,14 +312,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  Windows (PowerShell):
-    python download_gaia_catalog.py --mag-limit 7.0 --output d:\\space\\data\\gaia_catalog.db
-  
-  Linux/Mac:
-    python download_gaia_catalog.py --mag-limit 7.0 --output ~/space/data/gaia_catalog.db
-  
+  From the repository root:
+    python backend/scripts/download_gaia_catalog.py --mag-limit 7.0 --output data/gaia_catalog.db
+
   Faster download (brighter stars only):
-    python download_gaia_catalog.py --mag-limit 6.5 --output data/gaia_catalog.db
+    python backend/scripts/download_gaia_catalog.py --mag-limit 6.5 --output data/gaia_catalog.db
         """
     )
     parser.add_argument(

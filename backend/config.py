@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     API_PORT: int = 5000
     API_TITLE: str = "Space Catalog API"
     API_VERSION: str = "1.0.0"
-    API_DESCRIPTION: str = "Live astronomical data from ESA Gaia DR3 and other catalogs"
+    API_DESCRIPTION: str = "Local Gaia DR3 catalog access and on-demand Gaia Archive queries"
     
     # CORS
     # Allow the frontend origin. Add both 3000 and 8000 for backward compatibility.

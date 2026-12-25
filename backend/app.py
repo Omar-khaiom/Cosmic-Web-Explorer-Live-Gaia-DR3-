@@ -1,6 +1,6 @@
 """
 Space Catalog API - FastAPI Application
-Professional backend for live astronomical data streaming
+Backend API for the local Gaia catalog and Gaia Archive queries
 """
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -120,8 +120,8 @@ async def global_exception_handler(request: Request, exc: Exception):
 # Mount static files for viewer (must be AFTER all API routes)
 # Check multiple possible paths for the viewer directory
 viewer_paths = [
-    Path(__file__).parent.parent / "viewer",  # Local dev: d:\space\viewer
-    Path("/app/viewer"),                        # Docker: /app/viewer
+    Path(__file__).parent.parent / "viewer",  # Local development
+    Path("/app/viewer"),                       # Container
 ]
 
 for viewer_path in viewer_paths:
@@ -134,8 +134,8 @@ else:
 
 # Mount data directory for constellations.json etc.
 data_paths = [
-    Path(__file__).parent.parent / "data",  # Local dev: d:\space\data
-    Path("/app/data"),                        # Docker: /app/data
+    Path(__file__).parent.parent / "data",  # Local development
+    Path("/app/data"),                       # Container
 ]
 
 for data_path in data_paths:

@@ -1,6 +1,6 @@
 """
 ESA Gaia DR3 Archive Service
-Handles real-time queries to Gaia TAP+ service for astronomical data
+Handles on-demand queries to the Gaia TAP+ archive
 """
 from typing import List, Dict, Optional, Tuple
 from astroquery.gaia import Gaia

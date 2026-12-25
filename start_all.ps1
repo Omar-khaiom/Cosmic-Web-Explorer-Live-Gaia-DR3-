@@ -1,91 +1,104 @@
-# Cosmic-Web Explorer - Startup Script (Windows PowerShell)
-# Starts both backend (FastAPI on 5000) and frontend (HTTP server on 3000)
-# Run: cd d:\space; ./start_all.ps1
-
 $ErrorActionPreference = "Stop"
 
-Write-Host "`n" -NoNewline
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "   🚀 Cosmic-Web Explorer (Gaia DR3 Live)" -ForegroundColor Blue
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host ""
+$repoRoot = $PSScriptRoot
+$backendDir = Join-Path $repoRoot "backend"
+$venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
+$python = if (Test-Path $venvPython) { $venvPython } else { "python" }
+$backendProcess = $null
+$frontendProcess = $null
 
-# Check Python
-Write-Host "🔍 Checking Python..." -NoNewline
+if (-not (Test-Path (Join-Path $backendDir "requirements.txt"))) {
+    Write-Error "Backend requirements were not found at $backendDir."
+    exit 1
+}
+
+$pythonVersion = [string](& $python --version 2>&1)
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Python 3.10+ is required. Install Python and ensure it is on PATH."
+    exit 1
+}
+$versionMatch = [regex]::Match($pythonVersion, "Python (\d+)\.(\d+)")
+if (-not $versionMatch.Success) {
+    Write-Error "Could not determine the Python version from: $pythonVersion"
+    exit 1
+}
+$pythonMajor = [int]$versionMatch.Groups[1].Value
+$pythonMinor = [int]$versionMatch.Groups[2].Value
+if ($pythonMajor -lt 3 -or ($pythonMajor -eq 3 -and $pythonMinor -lt 10)) {
+    Write-Error "Python 3.10 or newer is required; found $pythonVersion."
+    exit 1
+}
+Write-Host "Using $python ($pythonVersion)"
+
+& $python -c "import fastapi, uvicorn, aiosqlite, astroquery, astropy, numpy, pandas, loguru, pydantic_settings" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Backend dependencies are missing. Install them with: $python -m pip install -r `"$backendDir\requirements.txt`""
+    exit 1
+}
+
+foreach ($port in @(3000, 5000)) {
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
+    try {
+        $listener.Start()
+        $listener.Stop()
+    }
+    catch {
+        $listener.Stop()
+        Write-Error "Port $port is already in use. Stop that process before starting the project."
+        exit 1
+    }
+}
+
+if (-not (Test-Path (Join-Path $repoRoot "data\gaia_catalog.db"))) {
+    Write-Warning "data\gaia_catalog.db is missing; the viewer will use the 20-star sample catalog."
+    Write-Host "Build the full local catalog with: $python backend\scripts\download_gaia_catalog.py --mag-limit 7.0 --output data\gaia_catalog.db"
+}
+
 try {
-    $pythonVersion = python --version 2>&1
-    Write-Host " ✓ $pythonVersion" -ForegroundColor Green
+    $backendProcess = Start-Process -FilePath $python `
+        -ArgumentList "-m uvicorn app:app --host 127.0.0.1 --port 5000" `
+        -WorkingDirectory $backendDir -PassThru
+    $frontendProcess = Start-Process -FilePath $python `
+        -ArgumentList "-m http.server 3000 --bind 127.0.0.1" `
+        -WorkingDirectory $repoRoot -PassThru
+
+    $apiReady = $false
+    $viewerReady = $false
+    for ($attempt = 0; $attempt -lt 30 -and (-not $apiReady -or -not $viewerReady); $attempt++) {
+        if (-not $apiReady) {
+            try {
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:5000/health" -TimeoutSec 2
+                $apiReady = $true
+            }
+            catch { }
+        }
+        if (-not $viewerReady) {
+            try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:3000/viewer/index.html" -UseBasicParsing -TimeoutSec 2
+                $viewerReady = $response.StatusCode -eq 200
+            }
+            catch { }
+        }
+        if (-not $apiReady -or -not $viewerReady) {
+            Start-Sleep -Seconds 1
+        }
+    }
+
+    if (-not $apiReady -or -not $viewerReady) {
+        throw "Startup health checks failed (API: $apiReady; viewer: $viewerReady)."
+    }
+
+    Write-Host "`nCosmic-Web Explorer is ready:" -ForegroundColor Green
+    Write-Host "  Viewer:   http://localhost:3000/viewer/index.html"
+    Write-Host "  API:      http://localhost:5000"
+    Write-Host "  Health:   http://localhost:5000/health"
 }
 catch {
-    Write-Host " ✗ Python not found!" -ForegroundColor Red
-    Write-Host "   Please install Python 3.10+ from python.org" -ForegroundColor Yellow
+    foreach ($process in @($frontendProcess, $backendProcess)) {
+        if ($null -ne $process -and -not $process.HasExited) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1
 }
-
-# Get script directory
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-
-# Check backend exists
-if (-not (Test-Path "$scriptDir\backend")) {
-    Write-Host "❌ Error: 'backend' directory not found" -ForegroundColor Red
-    exit 1
-}
-
-# Check requirements file
-if (-not (Test-Path "$scriptDir\backend\requirements.txt")) {
-    Write-Host "❌ Error: 'backend/requirements.txt' not found" -ForegroundColor Red
-    exit 1
-}
-
-# Install/verify dependencies
-Write-Host "📦 Checking backend dependencies..." -ForegroundColor Yellow
-$hasDeps = $false
-try {
-    python -c "import fastapi, uvicorn, astroquery" 2>$null
-    $hasDeps = $true
-    Write-Host "   ✓ All dependencies present" -ForegroundColor Green
-}
-catch {
-    Write-Host "   Installing requirements (this may take a minute)..." -ForegroundColor Yellow
-    pip install -q -r "$scriptDir\backend\requirements.txt"
-    Write-Host "   ✓ Dependencies installed" -ForegroundColor Green
-}
-
-# Check for Gaia catalog
-if (-not (Test-Path "$scriptDir\data\gaia_catalog.db")) {
-    Write-Host ""
-    Write-Host "⚠️  Gaia catalog not found: data/gaia_catalog.db" -ForegroundColor Yellow
-    Write-Host "   Download with:" -ForegroundColor Yellow
-    Write-Host "   python backend\scripts\download_gaia_catalog.py --mag-limit 7.0 --output d:\space\data\gaia_catalog.db" -ForegroundColor Cyan
-    Write-Host "   Using offline fallback for now (limited stars)" -ForegroundColor Yellow
-    Write-Host ""
-}
-
-# Start Backend
-Write-Host "🔧 Starting Backend (FastAPI on 5000)..." -ForegroundColor Cyan
-$backendCmd = "Set-Location '$scriptDir\backend'; `$env:PYTHONPATH='$scriptDir\backend'; python -m uvicorn app:app --host 0.0.0.0 --port 5000 --reload"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCmd
-
-Start-Sleep -Seconds 2
-
-# Start Frontend
-Write-Host "🎨 Starting Frontend (HTTP server on 3000)..." -ForegroundColor Cyan
-$frontendCmd = "Set-Location '$scriptDir'; python -m http.server 3000"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $frontendCmd
-
-Start-Sleep -Seconds 1
-
-Write-Host ""
-Write-Host "==========================================" -ForegroundColor Green
-Write-Host "   ✅ Both servers running!" -ForegroundColor Green
-Write-Host "==========================================" -ForegroundColor Green
-Write-Host ""
-Write-Host "📡 Backend API:   " -NoNewline
-Write-Host "http://localhost:5000" -ForegroundColor Cyan
-Write-Host "📚 API Docs:      " -NoNewline
-Write-Host "http://localhost:5000/docs" -ForegroundColor Cyan
-Write-Host "🌌 Viewer:        " -NoNewline
-Write-Host "http://localhost:3000/viewer/index.html" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "Press Ctrl+C in any window to stop servers" -ForegroundColor Yellow
-Write-Host ""

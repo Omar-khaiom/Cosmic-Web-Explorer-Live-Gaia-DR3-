@@ -283,6 +283,9 @@ class CosmicWebViewer {
     this.nearestStar = null;
     this.nearestStarDistance = Infinity;
     this.lastNearestStarUpdate = 0;
+    this.namedStars = this.famousStars
+      ? this.galaxyData.filter((star) => this.famousStars[star.source_id])
+      : [];
 
     // Time / motion controls
     this.timeWarpEnabled = false;
@@ -303,6 +306,8 @@ class CosmicWebViewer {
     this.labels = [];
     this.labelContainer = null;
     this.famousStars = null;
+    this.namedStars = [];
+    this.lastLabelsUpdate = 0;
     this.approachDistance = 50; // Show labels within 50 parsecs
     this.showStarLabels = false; // Start with labels OFF; user can toggle on
 
@@ -499,8 +504,8 @@ class CosmicWebViewer {
   // Load full-sky bright star catalog
   async loadBrightCatalog() {
     try {
-      this.updateStatus("Loading ALL Gaia DR3 stars...");
-      console.log("🌟 Fetching ALL star catalog (mag < 7.0)...");
+      this.updateStatus("Loading local Gaia DR3 bright catalog...");
+      console.log("🌟 Fetching local bright catalog (mag < 7.0)...");
 
       // Use fallback-enabled fetch
       const data = await fetchBrightCatalogWithFallback(7.0);
@@ -1380,7 +1385,7 @@ class CosmicWebViewer {
       const limit = 5000; // max stars per query
 
       console.log(
-        `🌍 Querying Gaia DR3: RA=${ra.toFixed(2)}°, Dec=${dec.toFixed(
+        `🌍 Querying local Gaia DR3 catalog: RA=${ra.toFixed(2)}°, Dec=${dec.toFixed(
           2
         )}°, radius=${radius}°`
       );
@@ -1420,8 +1425,8 @@ class CosmicWebViewer {
         `Viewing ${this.loadedStarCount} stars from Gaia DR3 (planetarium mode)`
       );
     } catch (error) {
-      console.error("❌ Failed to load live data:", error);
-      this.updateStatus("Failed to load live data - using fallback");
+      console.error("❌ Failed to load local region data:", error);
+      this.updateStatus("Failed to load local region data - using fallback");
 
       // Fallback to test data if API fails
       await this.loadFallbackData();
@@ -2757,18 +2762,25 @@ class CosmicWebViewer {
   updateStarLabels() {
     if (!this.labelContainer || !this.famousStars) return;
 
-    // Clear old labels
-    this.labelContainer.innerHTML = "";
+    if (!this.showStarLabels && !this.showSolarSystemLabels) {
+      if (this.labelContainer.childElementCount > 0) {
+        this.labelContainer.replaceChildren();
+      }
+      return;
+    }
+
+    const now = performance.now();
+    if (now - this.lastLabelsUpdate < 100) return;
+    this.lastLabelsUpdate = now;
+    this.labelContainer.replaceChildren();
 
     const cameraPos = this.camera.position;
     const visibleLabels = [];
 
     // Add STAR labels if star labels are enabled
     if (this.showStarLabels) {
-      // Check each star for labeling
-      for (const star of this.galaxyData) {
+      for (const star of this.namedStars) {
         const starInfo = this.famousStars[star.source_id];
-        if (!starInfo) continue;
 
         const starPos = star.pos || new THREE.Vector3(star.x, star.y, star.z);
         const distance = cameraPos.distanceTo(starPos);
@@ -2803,6 +2815,7 @@ class CosmicWebViewer {
               magnitude: star.magnitude.toFixed(1),
               alwaysShow: starInfo.alwaysShow,
               position: starPos, // Store position for click navigation
+              star,
             });
           }
         }
@@ -2920,24 +2933,11 @@ class CosmicWebViewer {
             };
           } else {
             // Regular star - find in galaxy data by position
-            const labelPos = label.position;
-            starData = this.galaxyData.find(star => {
-              const dist = Math.sqrt(
-                Math.pow(star.x - labelPos.x, 2) +
-                Math.pow(star.y - labelPos.y, 2) +
-                Math.pow(star.z - labelPos.z, 2)
-              );
-              return dist < 0.1; // Close enough match
-            });
-            
-            if (!starData) {
-              // Fallback to position-based navigation
-              starData = {
-                x: labelPos.x,
-                y: labelPos.y,
-                z: labelPos.z
-              };
-            }
+            starData = label.star || {
+              x: label.position.x,
+              y: label.position.y,
+              z: label.position.z,
+            };
           }
           
           console.log(`🏷️ Clicked label: ${label.name}`);
@@ -3071,9 +3071,13 @@ window.addEventListener("DOMContentLoaded", () => {
     const distStr = distLy < 100 ? `${distLy.toFixed(2)} ly (${distPc.toFixed(2)} pc)` :
       `${distLy.toFixed(0)} ly (${distPc.toFixed(0)} pc)`;
 
-    const appMag = star.phot_g_mean_mag?.toFixed(2) || star.magnitude?.toFixed(2) || "—";
-    const absMag = (star.phot_g_mean_mag || star.magnitude) ?
-      ((star.phot_g_mean_mag || star.magnitude) - 5 * Math.log10(distPc / 10)).toFixed(2) : "—";
+    const apparentMagnitude = star.phot_g_mean_mag ?? star.magnitude;
+    const appMag = Number.isFinite(apparentMagnitude)
+      ? apparentMagnitude.toFixed(2)
+      : "—";
+    const absMag = Number.isFinite(apparentMagnitude) && distPc > 0
+      ? (apparentMagnitude - 5 * Math.log10(distPc / 10)).toFixed(2)
+      : "—";
 
     const colorIndex = star.bp_rp?.toFixed(2) || "—";
     let spectralClass = "Unknown";
@@ -3148,49 +3152,6 @@ window.addEventListener("DOMContentLoaded", () => {
       console.error(`❌ Info panel elements not found:`, { infoPanel, infoStarName, infoContent });
     }
 
-    // Additionally show center-bottom overlay like the tour popup
-    const starOverlay = document.getElementById('starOverlay');
-    const starOverlayTitle = document.getElementById('starOverlayTitle');
-    const starOverlayBody = document.getElementById('starOverlayBody');
-    const starOverlayClose = document.getElementById('starOverlayClose');
-    if (starOverlay && starOverlayTitle && starOverlayBody) {
-      starOverlayTitle.textContent = name;
-      starOverlayBody.innerHTML = `
-        <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;">
-          <span style="color:#64b5f6;">📍</span>
-          <div>
-            <div style="color:#90caf9;font-size:11px;opacity:0.8;">Distance</div>
-            <div style="color:#e8f4ff;font-weight:600;">${distStr}</div>
-          </div>
-          <span style="color:#ffa726;">✨</span>
-          <div>
-            <div style="color:#ffcc80;font-size:11px;opacity:0.8;">Apparent Mag</div>
-            <div style="color:#fff;font-weight:600;">${appMag}</div>
-          </div>
-          <span style="color:#ab47bc;">💫</span>
-          <div>
-            <div style="color:#ce93d8;font-size:11px;opacity:0.8;">Absolute Mag</div>
-            <div style="color:#fff;font-weight:600;">${absMag}</div>
-          </div>
-          <span style="color:#26c6da;">🌟</span>
-          <div>
-            <div style="color:#4dd0e1;font-size:11px;opacity:0.8;">Spectral Type</div>
-            <div style="color:${spectralColor};font-weight:700;">${spectralClass}</div>
-          </div>
-        </div>
-        <div style="margin-top:10px;color:#78909c;font-size:10px;text-align:center;">${star.source_id || ''}</div>
-      `;
-      starOverlay.style.display = 'block';
-      starOverlay.style.opacity = '0';
-      setTimeout(()=>{ starOverlay.style.opacity = '1'; }, 20);
-
-      if (starOverlayClose) {
-        starOverlayClose.onclick = () => {
-          starOverlay.style.opacity = '0';
-          setTimeout(()=>{ starOverlay.style.display = 'none'; }, 150);
-        };
-      }
-    }
   }
 
   // Expose to global so canvas click handler inside CosmicWebViewer can call it

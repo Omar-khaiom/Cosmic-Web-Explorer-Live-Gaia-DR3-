@@ -28,11 +28,7 @@ class CacheService:
         if not self.enabled:
             return
             
-        # Ensure parent directory exists if a path was provided
-        try:
-            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            pass
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
 
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("""
@@ -50,13 +46,13 @@ class CacheService:
         
         logger.info("Cache service initialized")
     
-    def _generate_key(self, query_params: Dict) -> str:
+    def _generate_key(self, query_params: Any) -> str:
         """Generate cache key from query parameters"""
         # Sort keys for consistent hashing
         sorted_params = json.dumps(query_params, sort_keys=True)
         return hashlib.sha256(sorted_params.encode()).hexdigest()
     
-    async def get(self, query_params: Dict) -> Optional[List[Dict]]:
+    async def get(self, query_params: Any) -> Optional[List[Dict]]:
         """Get cached query result"""
         if not self.enabled:
             return None
@@ -107,7 +103,7 @@ class CacheService:
         logger.debug(f"Cache MISS: {key[:16]}...")
         return None
     
-    async def set(self, query_params: Dict, value: List[Dict]):
+    async def set(self, query_params: Any, value: List[Dict]):
         """Store query result in cache"""
         if not self.enabled:
             return
@@ -175,13 +171,13 @@ class CacheService:
             'ttl_seconds': self.ttl
         }
         
-        try:
-            async with aiosqlite.connect(self.db_path) as db:
-                async with db.execute("SELECT COUNT(*) FROM query_cache") as cursor:
-                    row = await cursor.fetchone()
-                    stats['db_entries'] = row[0] if row else 0
-        except:
-            pass
+        if not self.enabled:
+            return stats
+
+        async with aiosqlite.connect(self.db_path) as db:
+            async with db.execute("SELECT COUNT(*) FROM query_cache") as cursor:
+                row = await cursor.fetchone()
+                stats['db_entries'] = row[0] if row else 0
         
         return stats
 

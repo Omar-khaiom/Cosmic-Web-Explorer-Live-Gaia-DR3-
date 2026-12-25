@@ -6,13 +6,10 @@ import sqlite3
 import json
 from contextlib import closing
 from math import radians, cos, sin
-from typing import List, Dict, Optional
+from typing import List, Dict
 from pathlib import Path
 import asyncio
 from loguru import logger
-import math
-
-from config import settings
 
 
 class LocalCatalogService:
@@ -33,7 +30,11 @@ class LocalCatalogService:
         self.db_path = resolved_path
         if not self.db_path.exists():
             logger.warning(f"Catalog database not found: {self.db_path}")
-            logger.warning("Run: python scripts/download_gaia_catalog.py --mag-limit 7.0 --output d:\\space\\data\\gaia_catalog.db")
+            logger.warning(
+                "From the repository root, build it with: "
+                "python backend/scripts/download_gaia_catalog.py "
+                "--mag-limit 7.0 --output data/gaia_catalog.db"
+            )
         else:
             logger.info(f"Local catalog ready: {self.db_path}")
     
@@ -58,7 +59,7 @@ class LocalCatalogService:
         Returns:
             List of star dictionaries
         """
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(
             None,
             self._query_nearby_stars_sync,
@@ -74,7 +75,7 @@ class LocalCatalogService:
         mag_limit: float = 12.0
     ) -> List[Dict]:
         """Get catalog stars within a cone around an equatorial coordinate."""
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(
             None,
             self._query_region_sync,
@@ -160,51 +161,35 @@ class LocalCatalogService:
         """Synchronous nearby star query"""
         
         if not self.db_path.exists():
-            logger.error("Catalog database not found")
-            return []
-        
-        try:
-            conn = sqlite3.connect(self.db_path)
+            raise FileNotFoundError(f"Catalog database not found: {self.db_path}")
+
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.row_factory = sqlite3.Row
-            
-            # Calculate distance in SQL and filter
-            query = f"""
-            SELECT 
-                source_id,
-                ra, dec,
-                x, y, z,
-                parallax,
-                distance_pc,
-                magnitude,
-                bp_rp,
-                pmra, pmdec,
-                radial_velocity,
-                temperature,
-                SQRT(
-                    (x - ?) * (x - ?) + 
-                    (y - ?) * (y - ?) + 
-                    (z - ?) * (z - ?)
-                ) AS distance_from_camera
-            FROM stars
-            WHERE magnitude < ?
-            HAVING distance_from_camera < ?
-            ORDER BY distance_from_camera ASC, magnitude ASC
-            LIMIT ?
-            """
-            
             cursor = conn.execute(
-                query,
-                (camera_x, camera_x, camera_y, camera_y, camera_z, camera_z,
-                 mag_limit, max_distance, max_stars)
+                """
+                SELECT source_id, ra, dec, x, y, z, parallax, distance_pc,
+                       magnitude, bp_rp, pmra, pmdec, radial_velocity, temperature,
+                       (x - ?) * (x - ?) + (y - ?) * (y - ?) + (z - ?) * (z - ?)
+                           AS distance_squared
+                FROM stars
+                WHERE magnitude < ?
+                ORDER BY distance_squared ASC, magnitude ASC
+                LIMIT ?
+                """,
+                (
+                    camera_x, camera_x, camera_y, camera_y, camera_z, camera_z,
+                    mag_limit, max_stars
+                )
             )
-            
+
             stars = []
+            max_distance_squared = max_distance * max_distance
             for row in cursor:
-                # Convert bp_rp to RGB
+                if row['distance_squared'] > max_distance_squared:
+                    continue
                 bp_rp = row['bp_rp'] if row['bp_rp'] is not None else 0.0
                 rgb = self._bp_rp_to_rgb(bp_rp)
-                
-                star = {
+                stars.append({
                     'source_id': str(row['source_id']),
                     'ra': float(row['ra']),
                     'dec': float(row['dec']),
@@ -222,21 +207,17 @@ class LocalCatalogService:
                     'pm_dec': float(row['pmdec']) if row['pmdec'] else 0.0,
                     'radial_velocity': float(row['radial_velocity']) if row['radial_velocity'] else None,
                     'temperature': float(row['temperature']) if row['temperature'] else None,
-                }
-                stars.append(star)
-            
-            conn.close()
-            
-            logger.info(f"Retrieved {len(stars)} stars from local catalog (camera distance < {max_distance:.1f} pc)")
-            return stars
-            
-        except Exception as e:
-            logger.error(f"Local catalog query failed: {e}")
-            return []
+                })
+
+        logger.info(
+            f"Retrieved {len(stars)} stars from local catalog "
+            f"(camera distance < {max_distance:.1f} pc)"
+        )
+        return stars
     
     async def query_all_bright_stars_async(self, mag_limit: float = 6.5) -> List[Dict]:
         """Get all stars brighter than magnitude limit"""
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(
             None,
             self._query_all_bright_stars_sync,
@@ -255,8 +236,7 @@ class LocalCatalogService:
                 repo_root = Path(__file__).resolve().parents[2]
                 json_path = repo_root / "data" / "bright_catalog.json"
                 if not json_path.exists():
-                    logger.error(f"Fallback bright catalog not found: {json_path}")
-                    return []
+                    raise FileNotFoundError(f"Fallback bright catalog not found: {json_path}")
 
                 with json_path.open("r", encoding="utf-8") as fh:
                     items = json.load(fh)
@@ -318,57 +298,51 @@ class LocalCatalogService:
 
                 logger.success(f"Retrieved {len(stars)} bright stars from fallback JSON (mag < {mag_limit})")
                 return stars
-            except Exception as e:
-                logger.error(f"Fallback bright catalog load failed: {e}")
-                return []
+            except Exception:
+                logger.exception("Fallback bright catalog load failed")
+                raise
         
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            
-            query = """
-            SELECT *
-            FROM stars
-            WHERE magnitude < ?
-            ORDER BY magnitude ASC
-            """
-            
-            cursor = conn.execute(query, (mag_limit,))
-            
-            stars = []
-            for row in cursor:
-                bp_rp = row['bp_rp'] if row['bp_rp'] is not None else 0.0
-                rgb = self._bp_rp_to_rgb(bp_rp)
-                
-                star = {
-                    'source_id': str(row['source_id']),
-                    'ra': float(row['ra']),
-                    'dec': float(row['dec']),
-                    'x': float(row['x']),
-                    'y': float(row['y']),
-                    'z': float(row['z']),
-                    'parallax': float(row['parallax']) if row['parallax'] else None,
-                    'distance_pc': float(row['distance_pc']),
-                    'magnitude': float(row['magnitude']),
-                    'color_bp_rp': bp_rp,
-                    'r': rgb[0],
-                    'g': rgb[1],
-                    'b': rgb[2],
-                    'pm_ra': float(row['pmra']) if row['pmra'] else 0.0,
-                    'pm_dec': float(row['pmdec']) if row['pmdec'] else 0.0,
-                    'radial_velocity': float(row['radial_velocity']) if row['radial_velocity'] else None,
-                    'temperature': float(row['temperature']) if row['temperature'] else None,
-                }
-                stars.append(star)
-            
-            conn.close()
-            
-            logger.success(f"Retrieved {len(stars)} bright stars (mag < {mag_limit})")
-            return stars
+            with closing(sqlite3.connect(self.db_path)) as conn:
+                conn.row_factory = sqlite3.Row
+
+                query = """
+                SELECT *
+                FROM stars
+                WHERE magnitude < ?
+                ORDER BY magnitude ASC
+                """
+                cursor = conn.execute(query, (mag_limit,))
+                stars = []
+                for row in cursor:
+                    bp_rp = row['bp_rp'] if row['bp_rp'] is not None else 0.0
+                    rgb = self._bp_rp_to_rgb(bp_rp)
+                    stars.append({
+                        'source_id': str(row['source_id']),
+                        'ra': float(row['ra']),
+                        'dec': float(row['dec']),
+                        'x': float(row['x']),
+                        'y': float(row['y']),
+                        'z': float(row['z']),
+                        'parallax': float(row['parallax']) if row['parallax'] else None,
+                        'distance_pc': float(row['distance_pc']),
+                        'magnitude': float(row['magnitude']),
+                        'color_bp_rp': bp_rp,
+                        'r': rgb[0],
+                        'g': rgb[1],
+                        'b': rgb[2],
+                        'pm_ra': float(row['pmra']) if row['pmra'] else 0.0,
+                        'pm_dec': float(row['pmdec']) if row['pmdec'] else 0.0,
+                        'radial_velocity': float(row['radial_velocity']) if row['radial_velocity'] else None,
+                        'temperature': float(row['temperature']) if row['temperature'] else None,
+                    })
             
         except Exception as e:
-            logger.error(f"Bright stars query failed: {e}")
-            return []
+            logger.exception(f"Bright stars query failed: {e}")
+            raise
+
+        logger.success(f"Retrieved {len(stars)} bright stars (mag < {mag_limit})")
+        return stars
     
     def _bp_rp_to_rgb(self, bp_rp: float) -> tuple:
         """Convert BP-RP color to RGB (simple temperature-based mapping)"""
